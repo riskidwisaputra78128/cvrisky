@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Link & Image Showcase — Supabase Live</title>
+  <title>Link & Image Showcase — Spatial UI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
@@ -17,31 +17,43 @@
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: linear-gradient(135deg, #cbbdd9 0%, #c0b1d1 50%, #d4c6e0 100%);
-      color: #ffffff;
+      background: linear-gradient(145deg, #eceff3 0%, #e4e7ec 100%);
+      color: #111827;
     }
     .font-display {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
     }
-    .app-shell {
-      background-color: #2e2938;
-      box-shadow: 0 32px 70px -15px rgba(34, 27, 48, 0.45);
+    .spatial-shell {
+      background: linear-gradient(180deg, #ffffff 0%, #f6f7f9 100%);
+      box-shadow: 0 36px 80px -20px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
     }
-    .glass-panel {
-      background: rgba(68, 61, 82, 0.72);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.05);
     }
-    .spotlight-card {
-      background: linear-gradient(165deg, #dfd7ea 0%, #ebe3ef 45%, #f3dec8 100%);
+    .card-taper-active {
+      border-radius: 26px 26px 34px 34px;
+      box-shadow: 0 32px 58px -15px rgba(15, 23, 42, 0.36);
     }
-    .custom-scroll::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
+    .popout-3d {
+      filter: drop-shadow(0 22px 22px rgba(15, 23, 42, 0.38));
+      transform-style: preserve-3d;
+      will-change: transform;
     }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
-      border-radius: 9999px;
+    .gpu-60fps {
+      will-change: transform, opacity;
+      transform: translateZ(0);
+    }
+    .card-taper-side {
+      border-radius: 22px 22px 28px 28px;
+      box-shadow: 0 18px 34px -14px rgba(15, 23, 42, 0.22);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
   </style>
 </head>
@@ -61,13 +73,14 @@
       const STORAGE_KEY = 'linktree_blank_canvas_v1';
       const SB_CONFIG_KEY = 'linktree_supabase_cfg_v1';
       const AUTH_KEY = 'linktree_admin_auth_v1';
+      const ADMIN_ID = 'Admin';
+      const ADMIN_PASS = 'Admin190702';
+
       const DEFAULT_SB_CONFIG = {
         url: 'https://lqrcqlqiestuusglhbif.supabase.co',
         key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxcmNxbHFpZXN0dXVzZ2xoYmlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MDY3NjYsImV4cCI6MjExMjE4Mjc2Nn0.Nre_ekltO7zL12z8mswvn7KnMCzofcBqknFeMwUueQ0',
         pageId: 'default'
       };
-      const ADMIN_ID = 'Admin';
-      const ADMIN_PASS = 'Admin190702';
 
       const SUPABASE_SQL = `create table if not exists showcase_pages (
   id text primary key,
@@ -103,12 +116,16 @@ create policy "Public update showcase" on showcase_pages
         }
       };
 
-      const CARD_TINTS = [
-        'from-[#ece9f4] to-[#f7f4fb]',
-        'from-[#e9ecef] to-[#f8f9fa]',
-        'from-[#d6ebe6] to-[#eaf6f3]',
-        'from-[#f3ebd8] to-[#faf5ea]'
+      const SIDE_GRADIENTS = [
+        'from-[#34d399] via-[#10b981] to-[#0ea5e9]',
+        'from-[#ef4444] via-[#dc2626] to-[#991b1b]',
+        'from-[#38bdf8] via-[#0ea5e9] to-[#2563eb]',
+        'from-[#fde047] via-[#facc15] to-[#ca8a04]'
       ];
+
+      function sanitizeSupabaseUrl(raw) {
+        return (raw || '').trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+      }
 
       function normalizeUrl(raw) {
         const trimmed = (raw || '').trim();
@@ -168,7 +185,9 @@ create policy "Public update showcase" on showcase_pages
         const sbMatch = hashStr.match(/sb=([A-Za-z0-9\-_]+)/);
         if (sbMatch) {
           const parsedSb = decodeBase64Obj(sbMatch[1]);
-          if (parsedSb && parsedSb.url && parsedSb.key) res.sb = parsedSb;
+          if (parsedSb && parsedSb.url && parsedSb.key) {
+            res.sb = { ...parsedSb, url: sanitizeSupabaseUrl(parsedSb.url) };
+          }
         }
         const dataMatch = hashStr.match(/data=([A-Za-z0-9\-_]+)/);
         if (dataMatch) {
@@ -233,6 +252,153 @@ create policy "Public update showcase" on showcase_pages
         return html`<span ref=${ref} className="inline-flex items-center justify-center shrink-0" />`;
       }
 
+      const SplashScreen = React.forwardRef(function SplashScreen({ onFinish }, ref) {
+        const onFinishRef = useRef(onFinish);
+        onFinishRef.current = onFinish;
+        useEffect(() => {
+          const timer = setTimeout(() => onFinishRef.current && onFinishRef.current(), 2800);
+          return () => clearTimeout(timer);
+        }, []);
+
+        const welcomeLetters = 'WELCOME'.split('');
+
+        return html`
+          <${motion.div}
+            ref=${ref}
+            key="splash-screen"
+            initial=${{ opacity: 1 }}
+            exit=${{ opacity: 0, scale: 1.06, filter: 'blur(8px)' }}
+            transition=${{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            onClick=${onFinish}
+            style=${{ perspective: 1200 }}
+            className="fixed inset-0 z-50 bg-[#0b0f19] flex flex-col items-center justify-center overflow-hidden cursor-pointer select-none gpu-60fps"
+          >
+            <!-- 3D Wall Texture & Perspective Grid -->
+            <${motion.div}
+              initial=${{ rotateX: 28, scale: 1.15, opacity: 0 }}
+              animate=${{ rotateX: 12, scale: 1, opacity: 0.35 }}
+              transition=${{ duration: 1.4, ease: 'easeOut' }}
+              style=${{
+                backgroundImage:
+                  'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+                backgroundSize: '44px 44px'
+              }}
+              className="absolute inset-0 pointer-events-none gpu-60fps"
+            />
+
+            <!-- 3D Wall Paint Motion Graphic Layers (Sweeping Paint Strokes) -->
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style=${{ perspective: 1000 }}>
+              <${motion.svg}
+                viewBox="0 0 900 500"
+                className="w-[125%] max-w-5xl h-auto gpu-60fps"
+                initial=${{ rotateY: -18, rotateX: 10, scale: 0.92 }}
+                animate=${{ rotateY: 4, rotateX: 0, scale: 1.04 }}
+                transition=${{ duration: 2.4, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <defs>
+                  <linearGradient id="paintGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#0ea5e9" />
+                    <stop offset="50%" stopColor="#6366f1" />
+                    <stop offset="100%" stopColor="#ec4899" />
+                  </linearGradient>
+                  <linearGradient id="paintGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#22d3ee" />
+                    <stop offset="100%" stopColor="#3b82f6" />
+                  </linearGradient>
+                  <linearGradient id="paintGrad3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#ef4444" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Back Wall Paint Stroke 1 -->
+                <${motion.path}
+                  d="M -60 155 C 180 65, 340 245, 560 145 C 720 75, 840 185, 960 130"
+                  fill="none"
+                  stroke="url(#paintGrad1)"
+                  strokeWidth="82"
+                  strokeLinecap="round"
+                  opacity="0.82"
+                  initial=${{ pathLength: 0, opacity: 0 }}
+                  animate=${{ pathLength: 1, opacity: 0.85 }}
+                  transition=${{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
+                />
+
+                <!-- Mid Wall Paint Stroke 2 -->
+                <${motion.path}
+                  d="M 960 285 C 740 375, 540 190, 320 295 C 160 370, 40 250, -60 310"
+                  fill="none"
+                  stroke="url(#paintGrad2)"
+                  strokeWidth="68"
+                  strokeLinecap="round"
+                  opacity="0.78"
+                  initial=${{ pathLength: 0, opacity: 0 }}
+                  animate=${{ pathLength: 1, opacity: 0.8 }}
+                  transition=${{ duration: 1.2, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                />
+
+                <!-- Accent Glossy Paint Stroke 3 -->
+                <${motion.path}
+                  d="M -40 385 C 210 315, 420 430, 680 340 C 800 298, 890 365, 960 335"
+                  fill="none"
+                  stroke="url(#paintGrad3)"
+                  strokeWidth="38"
+                  strokeLinecap="round"
+                  opacity="0.9"
+                  initial=${{ pathLength: 0, opacity: 0 }}
+                  animate=${{ pathLength: 1, opacity: 0.9 }}
+                  transition=${{ duration: 1.0, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                />
+              <//>
+            </div>
+
+            <!-- Center 3D Logo "R" + WELCOME -->
+            <div className="relative z-10 flex flex-col items-center gap-5" style=${{ perspective: 900 }}>
+              <${motion.div}
+                initial=${{ scale: 0, rotateY: -120, rotateX: 25, opacity: 0 }}
+                animate=${{ scale: 1, rotateY: 0, rotateX: 0, opacity: 1 }}
+                transition=${{ type: 'spring', stiffness: 280, damping: 20, delay: 0.35 }}
+                className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-[32px] bg-gradient-to-br from-white via-slate-100 to-slate-300 shadow-[0_30px_60px_rgba(0,0,0,0.55)] flex items-center justify-center border border-white/80 gpu-60fps"
+              >
+                <${motion.span}
+                  animate=${{ rotateY: [0, 10, -10, 0] }}
+                  transition=${{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
+                  className="font-display text-6xl sm:text-7xl font-extrabold bg-gradient-to-br from-slate-900 via-indigo-950 to-sky-700 bg-clip-text text-transparent select-none"
+                >
+                  R
+                <//>
+                <!-- 3D Glossy Highlight -->
+                <div className="absolute inset-1 rounded-[28px] border border-white/70 pointer-events-none" />
+              <//>
+
+              <!-- Staggered WELCOME Typography -->
+              <div className="flex items-center gap-2 sm:gap-3">
+                ${welcomeLetters.map((char, i) => html`
+                  <${motion.span}
+                    key=${i}
+                    initial=${{ opacity: 0, y: 20, scale: 0.8 }}
+                    animate=${{ opacity: 1, y: 0, scale: 1 }}
+                    transition=${{ type: 'spring', stiffness: 420, damping: 24, delay: 0.75 + i * 0.06 }}
+                    className="font-display text-lg sm:text-2xl font-bold tracking-[0.22em] text-white drop-shadow"
+                  >
+                    ${char}
+                  <//>
+                `)}
+              </div>
+
+              <${motion.p}
+                initial=${{ opacity: 0 }}
+                animate=${{ opacity: 0.55 }}
+                transition=${{ delay: 1.35, duration: 0.5 }}
+                className="text-[11px] text-slate-300 tracking-widest uppercase"
+              >
+                Tap untuk lanjut
+              <//>
+            </div>
+          <//>
+        `;
+      });
+
       function App() {
         const hashInfo = useMemo(() => decodeHashParams(window.location.hash), []);
 
@@ -245,7 +411,14 @@ create policy "Public update showcase" on showcase_pages
           }
           try {
             const saved = localStorage.getItem(SB_CONFIG_KEY);
-            if (saved) return JSON.parse(saved);
+            if (saved) {
+              const parsed = JSON.parse(saved);
+              if (parsed && parsed.url && parsed.key) {
+                const cleaned = { ...parsed, url: sanitizeSupabaseUrl(parsed.url) };
+                localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(cleaned));
+                return cleaned;
+              }
+            }
           } catch (e) {}
           return DEFAULT_SB_CONFIG;
         });
@@ -254,7 +427,7 @@ create policy "Public update showcase" on showcase_pages
         const [sbInputKey, setSbInputKey] = useState(sbConfig.key || '');
         const [sbInputPageId, setSbInputPageId] = useState(sbConfig.pageId || 'default');
         const [sbConnected, setSbConnected] = useState(false);
-        const [sbSyncState, setSbSyncState] = useState('idle'); // 'idle' | 'syncing' | 'live' | 'error'
+        const [sbSyncState, setSbSyncState] = useState('idle');
         const [sbError, setSbError] = useState('');
         const [showSqlModal, setShowSqlModal] = useState(false);
 
@@ -290,13 +463,27 @@ create policy "Public update showcase" on showcase_pages
         const [page, setPage] = useState(detectInitialPage);
         const [customerFilter, setCustomerFilter] = useState('all'); // 'all' | 'link' | 'image'
         const [searchQuery, setSearchQuery] = useState('');
-        const [selectedSpotlightId, setSelectedSpotlightId] = useState(null);
+        const [activeIndex, setActiveIndex] = useState(0);
 
         const [activeTab, setActiveTab] = useState('link'); // 'link' | 'image'
         const [linkTitle, setLinkTitle] = useState('');
         const [linkUrl, setLinkUrl] = useState('');
+        const [linkDesc, setLinkDesc] = useState('');
         const [imageCaption, setImageCaption] = useState('');
         const [imageLinkUrl, setImageLinkUrl] = useState('');
+        const [imageDesc, setImageDesc] = useState('');
+        const [detailPopupItem, setDetailPopupItem] = useState(null);
+        const carouselRef = useRef(null);
+        const [showSplash, setShowSplash] = useState(true);
+        const [dragKey, setDragKey] = useState(0);
+        const [cardStride, setCardStride] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 228 : 268));
+        useEffect(() => {
+          function onResize() {
+            setCardStride(window.innerWidth < 640 ? 228 : 268);
+          }
+          window.addEventListener('resize', onResize);
+          return () => window.removeEventListener('resize', onResize);
+        }, []);
         const [imageExternalUrl, setImageExternalUrl] = useState('');
         const [isDragging, setIsDragging] = useState(false);
         const [statusMsg, setStatusMsg] = useState('Mode Lokal');
@@ -311,11 +498,12 @@ create policy "Public update showcase" on showcase_pages
         const pushTimerRef = useRef(null);
 
         const supabaseClient = useMemo(() => {
-          if (!sbConfig.url || !sbConfig.key || !window.supabase || !window.supabase.createClient) {
+          const cleanUrl = sanitizeSupabaseUrl(sbConfig.url);
+          if (!cleanUrl || !sbConfig.key || !window.supabase || !window.supabase.createClient) {
             return null;
           }
           try {
-            return window.supabase.createClient(sbConfig.url.trim(), sbConfig.key.trim());
+            return window.supabase.createClient(cleanUrl, sbConfig.key.trim());
           } catch (e) {
             return null;
           }
@@ -405,7 +593,7 @@ create policy "Public update showcase" on showcase_pages
           };
         }, [supabaseClient, sbConfig.pageId]);
 
-        // Auto-save to localStorage + Supabase + URL hash
+        // Auto-save to localStorage + Supabase + clean URL hash
         useEffect(() => {
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -413,14 +601,17 @@ create policy "Public update showcase" on showcase_pages
 
           const viewParam = page === 'admin' ? 'view=admin' : 'view=customer';
           if (supabaseClient && sbConnected) {
-            const isDefaultSb = sbConfig.url === DEFAULT_SB_CONFIG.url && sbConfig.key === DEFAULT_SB_CONFIG.key && (sbConfig.pageId || 'default') === 'default';
+            const isDefaultSb =
+              sanitizeSupabaseUrl(sbConfig.url) === DEFAULT_SB_CONFIG.url &&
+              sbConfig.key === DEFAULT_SB_CONFIG.key &&
+              (sbConfig.pageId || 'default') === 'default';
             if (isDefaultSb) {
               try {
                 window.history.replaceState(null, '', page === 'admin' ? '#view=admin' : '#view=customer');
               } catch (e) {}
             } else {
               const sbB64 = encodeBase64Obj({
-                url: sbConfig.url,
+                url: sanitizeSupabaseUrl(sbConfig.url),
                 key: sbConfig.key,
                 pageId: sbConfig.pageId || 'default'
               });
@@ -465,7 +656,7 @@ create policy "Public update showcase" on showcase_pages
                 } else {
                   setSbSyncState('live');
                   setSbError('');
-                  setStatusMsg('Tersimpan di Supabase');
+                  setStatusMsg('Supabase Live');
                 }
               } catch (err) {
                 setSbSyncState('error');
@@ -473,7 +664,7 @@ create policy "Public update showcase" on showcase_pages
               }
             }, 350);
           } else {
-            setStatusMsg('Mode Lokal (Hubungkan Supabase di Admin)');
+            setStatusMsg('Mode Lokal');
           }
         }, [state, page, supabaseClient, sbConnected]);
 
@@ -481,13 +672,14 @@ create policy "Public update showcase" on showcase_pages
 
         async function handleSaveSupabaseConfig(e) {
           e.preventDefault();
-          const url = sbInputUrl.trim().replace(/\/+$/, '');
+          const url = sanitizeSupabaseUrl(sbInputUrl);
           const key = sbInputKey.trim();
           const pageId = sbInputPageId.trim() || 'default';
           if (!url || !key) {
             showToast('Masukkan Supabase URL dan Anon Key', 'error');
             return;
           }
+          setSbInputUrl(url);
           const nextCfg = { url, key, pageId };
           try {
             localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(nextCfg));
@@ -510,7 +702,7 @@ create policy "Public update showcase" on showcase_pages
         }
 
         function handleCopySql() {
-          copyTextToClipboard(SUPABASE_SQL, 'SQL Setup disalin! Tempel di Supabase SQL Editor');
+          copyTextToClipboard(SUPABASE_SQL, 'SQL Setup disalin!');
         }
 
         function handleAdminLogin(e) {
@@ -551,11 +743,13 @@ create policy "Public update showcase" on showcase_pages
             type: 'link',
             title,
             url,
+            description: linkDesc.trim(),
             visible: true
           };
           setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
           setLinkTitle('');
           setLinkUrl('');
+          setLinkDesc('');
           showToast('Link ditambahkan');
         }
 
@@ -574,11 +768,13 @@ create policy "Public update showcase" on showcase_pages
               src: compressed,
               caption: imageCaption.trim(),
               url: normalizeUrl(imageLinkUrl),
+              description: imageDesc.trim(),
               visible: true
             };
             setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
             setImageCaption('');
             setImageLinkUrl('');
+            setImageDesc('');
             if (fileInputRef.current) fileInputRef.current.value = '';
             showToast('Gambar diunggah & tersimpan');
           } catch (err) {
@@ -599,12 +795,14 @@ create policy "Public update showcase" on showcase_pages
             src,
             caption: imageCaption.trim(),
             url: normalizeUrl(imageLinkUrl),
+            description: imageDesc.trim(),
             visible: true
           };
           setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
           setImageExternalUrl('');
           setImageCaption('');
           setImageLinkUrl('');
+          setImageDesc('');
           showToast('Gambar URL ditambahkan');
         }
 
@@ -649,13 +847,15 @@ create policy "Public update showcase" on showcase_pages
                 return {
                   ...it,
                   title: (editDraft.title || '').trim() || it.title,
-                  url: normalizeUrl(editDraft.url) || it.url
+                  url: normalizeUrl(editDraft.url) || it.url,
+                  description: (editDraft.description || '').trim()
                 };
               }
               return {
                 ...it,
                 caption: (editDraft.caption || '').trim(),
-                url: normalizeUrl(editDraft.url || '')
+                url: normalizeUrl(editDraft.url || ''),
+                description: (editDraft.description || '').trim()
               };
             })
           }));
@@ -667,10 +867,13 @@ create policy "Public update showcase" on showcase_pages
         function buildCustomerShareUrl() {
           const base = window.location.href.split('#')[0];
           if (sbConfig.url && sbConfig.key) {
-            const isDefaultSb = sbConfig.url === DEFAULT_SB_CONFIG.url && sbConfig.key === DEFAULT_SB_CONFIG.key && (sbConfig.pageId || 'default') === 'default';
+            const isDefaultSb =
+              sanitizeSupabaseUrl(sbConfig.url) === DEFAULT_SB_CONFIG.url &&
+              sbConfig.key === DEFAULT_SB_CONFIG.key &&
+              (sbConfig.pageId || 'default') === 'default';
             if (isDefaultSb) return base;
             const sbB64 = encodeBase64Obj({
-              url: sbConfig.url,
+              url: sanitizeSupabaseUrl(sbConfig.url),
               key: sbConfig.key,
               pageId: sbConfig.pageId || 'default'
             });
@@ -709,7 +912,7 @@ create policy "Public update showcase" on showcase_pages
         }
 
         function copyShareLink() {
-          copyTextToClipboard(buildCustomerShareUrl(), 'Link khusus Customer disalin!');
+          copyTextToClipboard(buildCustomerShareUrl(), 'Link halaman disalin!');
         }
 
         function exportJson() {
@@ -773,37 +976,62 @@ create policy "Public update showcase" on showcase_pages
           });
         }, [visibleItems, customerFilter, searchQuery]);
 
-        const showcaseCards = useMemo(() => {
-          const imgs = visibleItems.filter((it) => it.type === 'image');
-          return (imgs.length > 0 ? imgs : visibleItems).slice(0, 4);
-        }, [visibleItems]);
-
-        const spotlightItem = useMemo(() => {
-          if (selectedSpotlightId) {
-            const found = visibleItems.find((it) => it.id === selectedSpotlightId);
-            if (found) return found;
+        useEffect(() => {
+          if (activeIndex >= filteredCustomerItems.length) {
+            setActiveIndex(Math.max(0, filteredCustomerItems.length - 1));
           }
-          const firstImage = visibleItems.find((it) => it.type === 'image' && it.src);
-          return firstImage || visibleItems[0] || null;
-        }, [visibleItems, selectedSpotlightId]);
+        }, [filteredCustomerItems.length, activeIndex]);
 
+        const activeItem = filteredCustomerItems[activeIndex] || null;
         const isAdmin = page === 'admin';
 
         return html`
-          <div className="app-shell rounded-[28px] sm:rounded-[34px] p-4 sm:p-6 md:p-7 border border-white/10 relative overflow-hidden">
-            <!-- Ambient Floating Glows -->
+          <div className="spatial-shell rounded-[28px] sm:rounded-[34px] p-5 sm:p-8 md:p-10 relative overflow-hidden">
+            <!-- Splash Screen -->
+            <${AnimatePresence}>
+              ${showSplash && html`<${SplashScreen} onFinish=${() => setShowSplash(false)} />`}
+            <//>
+
+            <!-- Ambient Floating 3D Motion Orbs & Kinetic Shapes (60fps GPU) -->
             <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
               <${motion.div}
-                animate=${{ y: [0, -18, 0], x: [0, 14, 0] }}
-                transition=${{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-purple-400/10 blur-3xl"
+                animate=${{ y: [0, -22, 0], x: [0, 14, 0], scale: [1, 1.08, 1] }}
+                transition=${{ duration: 7.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -top-20 -left-20 w-72 h-72 rounded-full bg-gradient-to-br from-sky-200/55 to-indigo-100/45 blur-2xl gpu-60fps"
               />
               <${motion.div}
-                animate=${{ y: [0, 20, 0], x: [0, -12, 0] }}
-                transition=${{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-amber-300/10 blur-3xl"
+                animate=${{ y: [0, 22, 0], x: [0, -16, 0], rotate: [0, 15, 0] }}
+                transition=${{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -bottom-16 -right-16 w-80 h-80 rounded-full bg-gradient-to-tr from-fuchsia-200/50 via-cyan-200/50 to-amber-100/45 blur-2xl gpu-60fps"
+              />
+              <${motion.div}
+                animate=${{ y: [0, -16, 0], rotate: [0, 360] }}
+                transition=${{ y: { duration: 6, repeat: Infinity, ease: 'easeInOut' }, rotate: { duration: 24, repeat: Infinity, ease: 'linear' } }}
+                className="hidden sm:block absolute top-24 left-12 w-10 h-10 rounded-2xl border-2 border-sky-300/40 bg-white/30 backdrop-blur-sm gpu-60fps"
+              />
+              <${motion.div}
+                animate=${{ y: [0, 18, 0], x: [0, -10, 0], scale: [1, 1.15, 1] }}
+                transition=${{ duration: 5.5, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
+                className="hidden sm:block absolute top-32 right-20 w-5 h-5 rounded-full bg-gradient-to-br from-amber-300/60 to-rose-300/60 gpu-60fps"
+              />
+              <${motion.div}
+                animate=${{ y: [0, -12, 0], rotate: [12, -12, 12] }}
+                transition=${{ duration: 6.8, repeat: Infinity, ease: 'easeInOut' }}
+                className="hidden md:block absolute bottom-28 left-20 w-14 h-6 rounded-full border border-indigo-300/45 bg-white/40 gpu-60fps"
               />
             </div>
+
+            <!-- Subtle Corner Admin Lock Icon -->
+            <${motion.button}
+              type="button"
+              whileHover=${{ scale: 1.12 }}
+              whileTap=${{ scale: 0.92 }}
+              onClick=${() => setPage(isAdmin ? 'customer' : 'admin')}
+              title=${isAdmin ? 'Kembali ke Customer' : 'Admin'}
+              className="absolute bottom-4 right-4 sm:top-4 sm:bottom-auto z-40 w-8 h-8 rounded-full bg-slate-100/80 hover:bg-slate-900 text-slate-400 hover:text-white flex items-center justify-center transition shadow-sm"
+            >
+              <${Icon} name=${isAdmin ? 'Eye' : 'Lock'} size=${13} />
+            <//>
 
             <!-- Toast Notification -->
             <${AnimatePresence}>
@@ -814,10 +1042,10 @@ create policy "Public update showcase" on showcase_pages
                   animate=${{ opacity: 1, y: 0, scale: 1 }}
                   exit=${{ opacity: 0, y: -14, scale: 0.95 }}
                   transition=${{ duration: 0.2 }}
-                  className=${`fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-semibold shadow-2xl ${
+                  className=${`fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-semibold shadow-xl ${
                     toast.type === 'error'
-                      ? 'bg-red-500 text-white'
-                      : 'bg-white text-[#2e2938]'
+                      ? 'bg-red-600 text-white'
+                      : 'bg-slate-900 text-white'
                   }`}
                 >
                   ${toast.text}
@@ -825,1065 +1053,911 @@ create policy "Public update showcase" on showcase_pages
               `}
             <//>
 
-            <!-- Main Layout -->
-            <div className="relative z-10 flex flex-col lg:flex-row gap-5 md:gap-6">
-              <!-- Left Vertical Icon Rail -->
-              <aside className="flex lg:flex-col items-center justify-between gap-4 lg:w-14 shrink-0">
-                <div className="flex lg:flex-col items-center gap-4 lg:gap-6">
-                  <button
-                    type="button"
-                    onClick=${() => setPage('customer')}
-                    className="font-display text-xl font-extrabold tracking-tighter text-white hover:opacity-80 transition"
-                    title="Halaman Customer"
-                  >
-                    CC
-                  </button>
-
-                  <nav className="flex lg:flex-col items-center gap-2 sm:gap-3">
-                    <button
-                      type="button"
-                      onClick=${() => {
-                        setPage('customer');
-                        setCustomerFilter('all');
-                      }}
-                      title="Beranda Customer"
-                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
-                        !isAdmin && customerFilter === 'all'
-                          ? 'bg-white text-[#2e2938] shadow-lg'
-                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <${Icon} name="Home" size=${18} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick=${() => {
-                        setPage('customer');
-                        setCustomerFilter('image');
-                      }}
-                      title="Galeri Gambar"
-                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
-                        !isAdmin && customerFilter === 'image'
-                          ? 'bg-white text-[#2e2938] shadow-lg'
-                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <${Icon} name="Image" size=${18} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick=${() => {
-                        setPage('customer');
-                        setCustomerFilter('link');
-                      }}
-                      title="Daftar Link"
-                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
-                        !isAdmin && customerFilter === 'link'
-                          ? 'bg-white text-[#2e2938] shadow-lg'
-                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <${Icon} name="Link2" size=${18} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick=${copyShareLink}
-                      title="Salin Link Customer"
-                      className="w-10 h-10 rounded-full flex items-center justify-center text-[#a69eb5] hover:text-white hover:bg-white/10 transition"
-                    >
-                      <${Icon} name="Share2" size=${17} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick=${() => setPage('admin')}
-                      title="Admin Studio"
-                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
-                        isAdmin
-                          ? 'bg-white text-[#2e2938] shadow-lg'
-                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <${Icon} name=${isAdminLoggedIn ? 'Settings' : 'Lock'} size=${18} />
-                    </button>
-                  </nav>
+            <!-- Top Spatial Header (Balanced 3-Column Grid) -->
+            <header className="relative z-10 mb-5 sm:mb-6 sm:pr-10">
+              <div className="grid grid-cols-3 items-center gap-2">
+                <!-- Left: Window Dots -->
+                <div className="flex items-center gap-1.5 justify-self-start">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                 </div>
 
-                <div className="flex lg:flex-col items-center gap-2.5">
-                  ${isAdmin && isAdminLoggedIn && html`
-                    <button
-                      type="button"
-                      onClick=${handleAdminLogout}
-                      title="Logout Admin"
-                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
-                    >
-                      <${Icon} name="LogOut" size=${15} />
-                    </button>
-                  `}
+                <!-- Center Brand Pill -->
+                <${motion.button}
+                  type="button"
+                  whileHover=${{ scale: 1.05 }}
+                  whileTap=${{ scale: 0.96 }}
+                  onClick=${() => setPage('customer')}
+                  className="flex flex-col items-center justify-self-center group"
+                >
+                  <div className="w-9 h-4 sm:w-10 sm:h-5 rounded-full border-[2.5px] sm:border-[3px] border-slate-900 group-hover:scale-105 transition-transform" />
+                  <span className="font-display text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-slate-900 mt-1 truncate max-w-[110px]">
+                    ${state.profile.title || 'MY SPACE'}
+                  </span>
+                <//>
+
+                <!-- Right Floating Profile & Share Pill -->
+                <${motion.div}
+                  initial=${{ opacity: 0, y: -10 }}
+                  animate=${{ opacity: 1, y: 0 }}
+                  transition=${preset.transition}
+                  className="glass-pill rounded-full sm:rounded-2xl px-2 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-2 sm:gap-2.5 justify-self-end"
+                >
+                  <div className="w-7 h-7 rounded-full bg-slate-900 text-white font-display font-bold text-[10px] flex items-center justify-center shrink-0">
+                    ${(state.profile.title || 'MS').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="hidden sm:block leading-tight max-w-[120px]">
+                    <p className="text-[11px] font-bold text-slate-900 truncate">
+                      ${state.profile.title || 'My Space'}
+                    </p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      ${state.profile.bio || 'Showcase'}
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick=${() => setPage(isAdmin ? 'customer' : 'admin')}
-                    title=${state.profile.title || 'Profil'}
-                    className="w-9 h-9 rounded-full bg-gradient-to-br from-[#e7d8f0] to-[#f3d6b8] text-[#2e2938] font-display font-bold text-xs flex items-center justify-center border-2 border-white/20 shadow"
+                    onClick=${copyShareLink}
+                    title="Salin Link"
+                    className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition"
                   >
-                    ${(state.profile.title || 'CC').slice(0, 2).toUpperCase()}
+                    <${Icon} name="Share2" size=${13} />
                   </button>
-                </div>
-              </aside>
+                <//>
+              </div>
+            </header>
 
-              <!-- Main Content -->
-              <div className="flex-1 min-w-0 flex flex-col gap-6">
-                <!-- Top Header Bar -->
-                <header className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="inline-flex items-center rounded-full bg-[#3c3648] p-1 border border-white/5">
-                      <button
-                        type="button"
-                        onClick=${() => setPage('customer')}
-                        className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                          !isAdmin
-                            ? 'bg-white text-[#2e2938] shadow'
-                            : 'text-[#bfb8cd] hover:text-white'
-                        }`}
-                      >
-                        Customer
-                      </button>
-                      <button
-                        type="button"
-                        onClick=${() => setPage('admin')}
-                        className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
-                          isAdmin
-                            ? 'bg-white text-[#2e2938] shadow'
-                            : 'text-[#bfb8cd] hover:text-white'
-                        }`}
-                      >
-                        <${Icon} name=${isAdminLoggedIn ? 'SlidersHorizontal' : 'Lock'} size=${12} />
-                        Admin
-                      </button>
-                    </div>
-
-                    <span className=${`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
-                      sbConnected
-                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
-                        : 'bg-white/5 text-[#aba3bb] border-white/10'
-                    }`}>
-                      <span className=${`w-1.5 h-1.5 rounded-full ${sbConnected ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-400'}`} />
-                      ${sbConnected ? 'Supabase Live' : 'Mode Lokal'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 flex-1 sm:flex-initial justify-end">
-                    <div className="relative flex-1 sm:w-52 md:w-60">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9b93aa]">
-                        <${Icon} name="Search" size=${15} />
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="Cari link atau gambar..."
-                        value=${searchQuery}
-                        onInput=${(e) => setSearchQuery(e.target.value)}
-                        className="w-full rounded-full bg-[#3c3648] border border-white/5 focus:border-white/25 focus:outline-none pl-9 pr-4 py-2 text-xs text-white placeholder-[#9b93aa]"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick=${() => setPage('admin')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] text-xs font-bold shadow transition shrink-0"
-                    >
-                      <${Icon} name="Plus" size=${14} />
-                      <span>${isAdmin ? 'Admin' : 'Tambah'}</span>
-                    </button>
-                  </div>
-                </header>
-
-                <!-- VIEW 1: CUSTOMER SHOWCASE (Default Initial View) -->
-                ${!isAdmin
-                  ? html`
-                      <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-                        <!-- Left Column -->
-                        <div className="lg:col-span-7 flex flex-col gap-6 min-w-0">
-                          <section className="space-y-4">
-                            <div className="flex items-center justify-between">
-                              <h2 className="font-display text-lg font-bold text-white tracking-tight">
-                                Showcase Terbaru
-                              </h2>
-                              <span className="text-[11px] text-[#aba3bb]">
-                                ${visibleItems.length} item aktif
-                              </span>
-                            </div>
-
-                            ${showcaseCards.length === 0
-                              ? html`
-                                  <div className="glass-panel rounded-3xl p-7 text-center space-y-3">
-                                    <${motion.div}
-                                      animate=${{ y: [0, -6, 0] }}
-                                      transition=${{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
-                                      className="w-12 h-12 rounded-2xl bg-white/10 mx-auto flex items-center justify-center text-white"
-                                    >
-                                      <${Icon} name="Sparkles" size=${22} />
-                                    <//>
-                                    <p className="text-xs sm:text-sm text-[#cfc8dc]">
-                                      Belum ada link atau gambar. Klik tombol <strong className="text-white">+ Tambah</strong> untuk masuk sebagai Admin.
-                                    </p>
-                                  </div>
-                                `
-                              : html`
-                                  <div className="relative py-2">
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2 items-center">
-                                      ${showcaseCards.map((item, idx) => {
-                                        const rotations = [-4, 1, 5, -2];
-                                        const yOffsets = [0, 8, -4, 6];
-                                        const tint = CARD_TINTS[idx % CARD_TINTS.length];
-                                        const isSelected = spotlightItem && spotlightItem.id === item.id;
-                                        return html`
-                                          <${motion.button}
-                                            key=${item.id}
-                                            type="button"
-                                            onClick=${() => setSelectedSpotlightId(item.id)}
-                                            initial=${{ opacity: 0, y: 20, rotate: rotations[idx % 4] }}
-                                            animate=${{
-                                              opacity: 1,
-                                              y: [yOffsets[idx % 4], yOffsets[idx % 4] - 7, yOffsets[idx % 4]],
-                                              rotate: rotations[idx % 4]
-                                            }}
-                                            transition=${{
-                                              opacity: { ...preset.transition, delay: idx * 0.06 },
-                                              y: { duration: 3.6 + idx * 0.5, repeat: Infinity, ease: 'easeInOut' }
-                                            }}
-                                            whileHover=${{ y: -12, rotate: 0, scale: 1.06, zIndex: 20 }}
-                                            whileTap=${{ scale: 0.97 }}
-                                            className=${`relative text-left rounded-2xl bg-gradient-to-b ${tint} p-2.5 text-[#2e2938] shadow-xl border-2 transition-colors ${
-                                              isSelected ? 'border-white ring-2 ring-purple-300/60' : 'border-white/70'
-                                            }`}
-                                          >
-                                            <div className="flex items-center justify-between gap-1 mb-2">
-                                              <span className="text-[10px] font-bold truncate">
-                                                ${state.profile.title || (item.type === 'image' ? 'Galeri' : 'Link')}
-                                              </span>
-                                              <span className="w-5 h-5 rounded-full bg-[#2e2938] text-white flex items-center justify-center shrink-0">
-                                                <${Icon} name=${item.type === 'image' ? 'Image' : 'Link2'} size=${10} />
-                                              </span>
-                                            </div>
-                                            <div className="aspect-square rounded-xl overflow-hidden bg-black/5 flex items-center justify-center mb-2">
-                                              ${item.type === 'image' && item.src
-                                                ? html`<img src=${item.src} alt=${item.caption || 'Gambar'} className="w-full h-full object-cover" />`
-                                                : html`<${Icon} name="ArrowUpRight" size=${24} className="text-[#5c536d]" />`}
-                                            </div>
-                                            <div className="flex items-center justify-between gap-1">
-                                              <span className="text-[10px] font-semibold truncate bg-[#b89778]/25 text-[#5b4430] px-2 py-0.5 rounded-full">
-                                                ${item.type === 'link' ? item.title : (item.caption || 'Gambar')}
-                                              </span>
-                                            </div>
-                                          <//>
-                                        `;
-                                      })}
-                                    </div>
-                                  </div>
-                                `}
-                          </section>
-
-                          <section className="space-y-3 flex-1 flex flex-col">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h2 className="font-display text-lg font-bold text-white tracking-tight">
-                                Daftar Link & Media
-                              </h2>
-                              <div className="flex items-center gap-3 text-xs">
-                                ${[
-                                  { id: 'all', label: 'Semua' },
-                                  { id: 'link', label: 'Link' },
-                                  { id: 'image', label: 'Gambar' }
-                                ].map((tab) => html`
-                                  <button
-                                    key=${tab.id}
-                                    type="button"
-                                    onClick=${() => setCustomerFilter(tab.id)}
-                                    className=${`transition ${
-                                      customerFilter === tab.id
-                                        ? 'text-white font-semibold'
-                                        : 'text-[#8e859e] hover:text-white'
-                                    }`}
-                                  >
-                                    ${tab.label}
-                                  </button>
-                                `)}
-                              </div>
-                            </div>
-
-                            <div className="glass-panel rounded-3xl p-4 sm:p-5 flex-1">
-                              ${filteredCustomerItems.length === 0
-                                ? html`
-                                    <div className="py-8 text-center text-xs text-[#aba3bb]">
-                                      ${visibleItems.length === 0
-                                        ? 'Belum ada item yang ditampilkan.'
-                                        : 'Tidak ada hasil yang cocok dengan pencarian.'}
-                                    </div>
-                                  `
-                                : html`
-                                    <div className="space-y-1">
-                                      <div className="grid grid-cols-12 text-[11px] text-[#9b93aa] px-2 pb-2 border-b border-white/5">
-                                        <span className="col-span-6">Judul / Konten</span>
-                                        <span className="col-span-3">Tipe</span>
-                                        <span className="col-span-3 text-right">Aksi</span>
-                                      </div>
-
-                                      <div className="divide-y divide-white/5 max-h-64 overflow-y-auto custom-scroll pr-1">
-                                        <${AnimatePresence}>
-                                          ${filteredCustomerItems.map((item, idx) => html`
-                                            <${motion.div}
-                                              key=${item.id}
-                                              initial=${{ opacity: 0, y: 10 }}
-                                              animate=${{ opacity: 1, y: 0 }}
-                                              exit=${{ opacity: 0 }}
-                                              transition=${{ ...preset.transition, delay: idx * 0.03 }}
-                                              onClick=${() => setSelectedSpotlightId(item.id)}
-                                              className="grid grid-cols-12 items-center gap-2 py-2.5 px-2 rounded-xl hover:bg-white/5 cursor-pointer transition"
-                                            >
-                                              <div className="col-span-6 flex items-center gap-2.5 min-w-0">
-                                                ${item.type === 'image' && item.src
-                                                  ? html`<img src=${item.src} alt="" className="w-7 h-7 rounded-full object-cover border border-white/20 shrink-0" />`
-                                                  : html`
-                                                      <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0">
-                                                        <${Icon} name=${item.type === 'image' ? 'Image' : 'Link2'} size=${13} />
-                                                      </span>
-                                                    `}
-                                                <span className="text-xs font-medium text-white truncate">
-                                                  ${item.type === 'link' ? item.title : (item.caption || 'Gambar Galeri')}
-                                                </span>
-                                              </div>
-
-                                              <div className="col-span-3 text-[11px] text-[#bfb8cd]">
-                                                ${item.type === 'link' ? 'Tautan' : 'Gambar'}
-                                              </div>
-
-                                              <div className="col-span-3 flex justify-end">
-                                                ${item.url
-                                                  ? html`
-                                                      <a
-                                                        href=${item.url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        onClick=${(e) => e.stopPropagation()}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white text-white hover:text-[#2e2938] text-[11px] font-medium transition"
-                                                      >
-                                                        Buka
-                                                        <${Icon} name="ArrowUpRight" size=${11} />
-                                                      </a>
-                                                    `
-                                                  : html`
-                                                      <button
-                                                        type="button"
-                                                        onClick=${(e) => {
-                                                          e.stopPropagation();
-                                                          setLightboxItem(item);
-                                                        }}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white text-white hover:text-[#2e2938] text-[11px] font-medium transition"
-                                                      >
-                                                        Lihat
-                                                      </button>
-                                                    `}
-                                              </div>
-                                            <//>
-                                          `)}
-                                        <//>
-                                      </div>
-                                    </div>
-                                  `}
-                            </div>
-                          </section>
-                        </div>
-
-                        <!-- Right Column: Featured Floating Spotlight Card -->
-                        <div className="lg:col-span-5 flex">
-                          <${motion.div}
-                            key=${spotlightItem ? spotlightItem.id : 'empty'}
-                            initial=${{ opacity: 0, scale: 0.96, y: 12 }}
-                            animate=${{ opacity: 1, scale: 1, y: 0 }}
-                            transition=${preset.transition}
-                            className="spotlight-card w-full rounded-[28px] p-5 sm:p-6 text-[#2e2938] flex flex-col justify-between relative overflow-hidden min-h-[420px] shadow-2xl"
-                          >
-                            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                              <${motion.span}
-                                animate=${{ y: [0, -14, 0], opacity: [0.4, 0.8, 0.4] }}
-                                transition=${{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-                                className="absolute top-20 left-10 w-3 h-3 rounded-full bg-white/70"
-                              />
-                              <${motion.span}
-                                animate=${{ y: [0, 16, 0], opacity: [0.3, 0.7, 0.3] }}
-                                transition=${{ duration: 5.2, repeat: Infinity, ease: 'easeInOut', delay: 0.7 }}
-                                className="absolute top-36 right-12 w-2.5 h-2.5 rounded-full bg-white/80"
-                              />
-                            </div>
-
-                            <div className="relative z-10 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-10 h-10 rounded-full bg-[#2e2938] text-white font-display font-bold text-xs flex items-center justify-center shrink-0 shadow">
-                                  ${(state.profile.title || 'CC').slice(0, 2).toUpperCase()}
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1">
-                                    <span className="font-display text-sm font-bold text-[#2e2938] truncate">
-                                      ${state.profile.title || 'Creator Page'}
-                                    </span>
-                                    <${Icon} name="BadgeCheck" size=${14} className="text-[#2e2938] shrink-0" />
-                                  </div>
-                                  <p className="text-[11px] text-[#6d647d] truncate">
-                                    ${state.profile.bio || '@showcase_links'}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick=${copyShareLink}
-                                  title="Bagikan Halaman"
-                                  className="w-9 h-9 rounded-full bg-white/75 hover:bg-white text-[#2e2938] flex items-center justify-center shadow-sm transition"
-                                >
-                                  <${Icon} name="Share2" size=${15} />
-                                </button>
-                                ${spotlightItem && spotlightItem.type === 'image' && spotlightItem.src && html`
-                                  <button
-                                    type="button"
-                                    onClick=${() => setLightboxItem(spotlightItem)}
-                                    title="Perbesar Gambar"
-                                    className="w-9 h-9 rounded-full bg-[#7c748c]/70 hover:bg-[#2e2938] text-white flex items-center justify-center shadow-sm transition"
-                                  >
-                                    <${Icon} name="Maximize2" size=${14} />
-                                  </button>
-                                `}
-                              </div>
-                            </div>
-
-                            <div className="relative z-10 my-5 flex-1 flex items-center justify-center">
-                              ${spotlightItem
-                                ? spotlightItem.type === 'image' && spotlightItem.src
-                                  ? html`
-                                      <${motion.div}
-                                        animate=${{ y: [0, -10, 0] }}
-                                        transition=${{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
-                                        onClick=${() => setLightboxItem(spotlightItem)}
-                                        className="cursor-zoom-in w-full max-h-60 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80 bg-white/50"
-                                      >
-                                        <img
-                                          src=${spotlightItem.src}
-                                          alt=${spotlightItem.caption || 'Featured'}
-                                          className="w-full h-56 object-cover"
-                                        />
-                                      <//>
-                                    `
-                                  : html`
-                                      <${motion.div}
-                                        animate=${{ y: [0, -10, 0], rotate: [0, 2, -2, 0] }}
-                                        transition=${{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-                                        className="w-36 h-36 rounded-3xl bg-white/80 border-2 border-white shadow-xl flex flex-col items-center justify-center gap-2 text-[#2e2938]"
-                                      >
-                                        <${Icon} name="Globe" size=${44} />
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#7a708a]">
-                                          Featured Link
-                                        </span>
-                                      <//>
-                                    `
-                                : html`
-                                    <${motion.div}
-                                      animate=${{ y: [0, -9, 0] }}
-                                      transition=${{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                                      className="w-36 h-36 rounded-3xl bg-white/70 border-2 border-white shadow-lg flex flex-col items-center justify-center gap-2 text-[#5c536d]"
-                                    >
-                                      <${Icon} name="Layers" size=${40} />
-                                      <span className="text-[11px] font-semibold">Kosong</span>
-                                    <//>
-                                  `}
-                            </div>
-
-                            <div className="relative z-10 space-y-3">
-                              <div>
-                                <h3 className="font-display text-xl font-extrabold text-[#2e2938] leading-tight truncate">
-                                  ${spotlightItem
-                                    ? (spotlightItem.type === 'link' ? spotlightItem.title : (spotlightItem.caption || 'Galeri Pilihan'))
-                                    : (state.profile.title || 'Selamat Datang')}
-                                </h3>
-                                <p className="font-display text-sm font-bold text-[#8e849e] truncate">
-                                  ${spotlightItem
-                                    ? (spotlightItem.url || '#showcase')
-                                    : 'Tambahkan link & gambar melalui Admin'}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-2">
-                                <div className="px-3.5 py-2 rounded-full bg-[#b9956b] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                  <${Icon} name="Image" size=${13} />
-                                  <span>${visibleItems.length}</span>
-                                </div>
-
-                                ${spotlightItem && spotlightItem.url
-                                  ? html`
-                                      <a
-                                        href=${spotlightItem.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex-1 px-4 py-2 rounded-full bg-[#92683b] hover:bg-[#7b552e] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
-                                      >
-                                        <span>Buka Tautan</span>
-                                        <${Icon} name="ArrowUpRight" size=${14} />
-                                      </a>
-                                    `
-                                  : html`
-                                      <button
-                                        type="button"
-                                        onClick=${() => spotlightItem ? setLightboxItem(spotlightItem) : setPage('admin')}
-                                        className="flex-1 px-4 py-2 rounded-full bg-[#92683b] hover:bg-[#7b552e] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
-                                      >
-                                        <span>${spotlightItem ? 'Lihat Gambar' : 'Buka Admin'}</span>
-                                        <${Icon} name="ArrowUpRight" size=${14} />
-                                      </button>
-                                    `}
-
-                                <button
-                                  type="button"
-                                  onClick=${copyShareLink}
-                                  title="Salin Link"
-                                  className="w-9 h-9 rounded-full bg-white text-[#2e2938] flex items-center justify-center shadow-sm hover:scale-105 transition shrink-0"
-                                >
-                                  <${Icon} name="Bookmark" size=${14} />
-                                </button>
-                              </div>
-                            </div>
-                          <//>
-                        </div>
+            <!-- VIEW 1: CUSTOMER SPATIAL SHOWCASE (Default Initial View) -->
+            ${!isAdmin
+              ? html`
+                  <main className="relative z-10 space-y-5 sm:space-y-7">
+                    <!-- Section Header + Search -->
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-5">
+                        <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                          Most popular
+                        </h1>
+                        <span className="text-sm font-medium text-slate-400">
+                          ${filteredCustomerItems.length} item
+                        </span>
                       </div>
-                    `
-                  : !isAdminLoggedIn
-                    ? html`
-                        <!-- VIEW 2A: ADMIN LOGIN GATE -->
-                        <div className="py-10 flex items-center justify-center">
-                          <${motion.div}
-                            key=${loginShakeKey}
-                            initial=${{ opacity: 0, y: 18, scale: 0.97 }}
-                            animate=${loginError ? { opacity: 1, y: 0, scale: 1, x: [0, -8, 8, -5, 5, 0] } : { opacity: 1, y: 0, scale: 1 }}
-                            transition=${{ duration: 0.35 }}
-                            className="w-full max-w-sm glass-panel rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-11 h-11 rounded-2xl bg-white text-[#2e2938] flex items-center justify-center shadow">
-                                <${Icon} name="ShieldCheck" size=${22} />
-                              </div>
-                              <div>
-                                <h1 className="font-display text-lg font-bold text-white">Login Admin</h1>
-                                <p className="text-xs text-[#bfb8cd]">Masuk untuk kelola link, gambar & Supabase</p>
-                              </div>
-                            </div>
 
-                            <form onSubmit=${handleAdminLogin} className="space-y-3.5">
-                              <div className="space-y-1.5">
-                                <label className="text-xs font-medium text-[#cfc8dc]">Admin ID</label>
-                                <input
-                                  type="text"
-                                  placeholder="Admin"
-                                  value=${loginId}
-                                  onInput=${(e) => {
-                                    setLoginId(e.target.value);
-                                    if (loginError) setLoginError('');
-                                  }}
-                                  className="w-full rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/40 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                />
-                              </div>
+                      <div className="relative w-full sm:w-56">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                          <${Icon} name="Search" size=${14} />
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Cari link atau gambar..."
+                          value=${searchQuery}
+                          onInput=${(e) => {
+                            setSearchQuery(e.target.value);
+                            setActiveIndex(0);
+                          }}
+                          className="w-full rounded-full bg-white border border-slate-200 focus:border-slate-900 focus:outline-none pl-8 pr-3.5 py-1.5 text-xs text-slate-800 placeholder-slate-400"
+                        />
+                      </div>
+                    </div>
 
-                              <div className="space-y-1.5">
-                                <label className="text-xs font-medium text-[#cfc8dc]">Password</label>
-                                <div className="relative">
-                                  <input
-                                    type=${showPass ? 'text' : 'password'}
-                                    placeholder="Masukkan password"
-                                    value=${loginPass}
-                                    onInput=${(e) => {
-                                      setLoginPass(e.target.value);
-                                      if (loginError) setLoginError('');
-                                    }}
-                                    className="w-full rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/40 focus:outline-none pl-4 pr-10 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick=${() => setShowPass((v) => !v)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#9b93aa] hover:text-white"
-                                    title=${showPass ? 'Sembunyikan' : 'Lihat Password'}
-                                  >
-                                    <${Icon} name=${showPass ? 'EyeOff' : 'Eye'} size=${16} />
-                                  </button>
-                                </div>
-                              </div>
-
-                              ${loginError && html`
-                                <p className="text-xs text-red-300 font-medium">${loginError}</p>
-                              `}
-
-                              <button
-                                type="submit"
-                                className="w-full py-2.5 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] font-bold text-sm transition flex items-center justify-center gap-2 shadow"
-                              >
-                                <${Icon} name="LogIn" size=${16} />
-                                Masuk ke Admin
-                              </button>
-                            </form>
-                          <//>
-                        </div>
-                      `
-                    : html`
-                        <!-- VIEW 2B: ADMIN STUDIO PANEL -->
-                        <div className="space-y-5">
-                          <!-- Supabase Connection Card -->
-                          <section className="glass-panel rounded-3xl p-5 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className=${`w-2.5 h-2.5 rounded-full ${
-                                  sbSyncState === 'live' ? 'bg-emerald-400' : sbSyncState === 'error' ? 'bg-red-400' : 'bg-zinc-400'
-                                }`} />
-                                <span className="text-xs font-semibold text-white">
-                                  Database Supabase (${sbConnected ? 'Terhubung & Auto-Sync' : 'Belum Terhubung'})
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2">
+                    <!-- Centerpiece 3D/Spatial Card Carousel -->
+                    ${filteredCustomerItems.length === 0
+                      ? html`
+                          <div className="rounded-3xl bg-white/80 border border-slate-200/80 p-12 text-center space-y-3">
+                            <${motion.div}
+                              animate=${{ y: [0, -8, 0] }}
+                              transition=${{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
+                              className="w-14 h-14 rounded-2xl bg-slate-900 text-white mx-auto flex items-center justify-center shadow-lg"
+                            >
+                              <${Icon} name="Sparkles" size=${24} />
+                            <//>
+                            <p className="text-sm font-medium text-slate-600">
+                              ${visibleItems.length === 0
+                                ? 'Belum ada link atau gambar. Klik tombol Admin di kanan atas untuk mengisi.'
+                                : 'Tidak ada item yang cocok dengan pencarian.'}
+                            </p>
+                          </div>
+                        `
+                      : html`
+                          <div className="relative">
+                            <!-- Carousel Arrows -->
+                            ${filteredCustomerItems.length > 1 && html`
+                              <div className="hidden md:flex items-center justify-between absolute inset-y-0 -left-3 -right-3 z-30 pointer-events-none">
                                 <button
                                   type="button"
-                                  onClick=${() => setShowSqlModal(true)}
-                                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition"
+                                  onClick=${() => setActiveIndex((i) => Math.max(0, i - 1))}
+                                  disabled=${activeIndex === 0}
+                                  className="pointer-events-auto w-9 h-9 rounded-full bg-white shadow-lg border border-slate-200 text-slate-800 flex items-center justify-center disabled:opacity-30 hover:scale-105 transition"
                                 >
-                                  Lihat SQL Setup
+                                  <${Icon} name="ChevronLeft" size=${18} />
                                 </button>
-                                ${sbConnected && html`
-                                  <button
-                                    type="button"
-                                    onClick=${handleDisconnectSupabase}
-                                    className="px-3 py-1 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-200 text-[11px] font-medium transition"
-                                  >
-                                    Putus
-                                  </button>
-                                `}
+                                <button
+                                  type="button"
+                                  onClick=${() => setActiveIndex((i) => Math.min(filteredCustomerItems.length - 1, i + 1))}
+                                  disabled=${activeIndex === filteredCustomerItems.length - 1}
+                                  className="pointer-events-auto w-9 h-9 rounded-full bg-white shadow-lg border border-slate-200 text-slate-800 flex items-center justify-center disabled:opacity-30 hover:scale-105 transition"
+                                >
+                                  <${Icon} name="ChevronRight" size=${18} />
+                                </button>
                               </div>
-                            </div>
-
-                            <form onSubmit=${handleSaveSupabaseConfig} className="grid sm:grid-cols-12 gap-2.5">
-                              <input
-                                type="text"
-                                placeholder="Supabase Project URL (https://xxx.supabase.co)"
-                                value=${sbInputUrl}
-                                onInput=${(e) => setSbInputUrl(e.target.value)}
-                                className="sm:col-span-5 rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-3.5 py-2 text-xs text-white placeholder-[#7c748c]"
-                              />
-                              <input
-                                type="password"
-                                placeholder="Supabase Anon Public Key"
-                                value=${sbInputKey}
-                                onInput=${(e) => setSbInputKey(e.target.value)}
-                                className="sm:col-span-4 rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-3.5 py-2 text-xs text-white placeholder-[#7c748c]"
-                              />
-                              <input
-                                type="text"
-                                placeholder="Page ID (default)"
-                                value=${sbInputPageId}
-                                onInput=${(e) => setSbInputPageId(e.target.value)}
-                                className="sm:col-span-1 rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-3 py-2 text-xs text-white placeholder-[#7c748c]"
-                              />
-                              <button
-                                type="submit"
-                                className="sm:col-span-2 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] text-xs font-bold py-2 px-3 transition shadow"
-                              >
-                                ${sbConnected ? 'Update' : 'Hubungkan'}
-                              </button>
-                            </form>
-
-                            ${sbError && html`
-                              <p className="text-xs text-red-300">
-                                Error Supabase: ${sbError}. Pastikan Anda sudah menjalankan SQL Setup di Supabase.
-                              </p>
                             `}
-                          </section>
 
-                          <!-- Profile & Motion Settings -->
-                          <div className="grid md:grid-cols-3 gap-4">
-                            <section className="md:col-span-2 glass-panel rounded-3xl p-5 space-y-3">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-white">Identitas Halaman Customer</span>
-                                <span className="text-[11px] text-[#aba3bb]">${statusMsg}</span>
-                              </div>
-                              <div className="grid sm:grid-cols-2 gap-3">
-                                <input
-                                  type="text"
-                                  placeholder="Nama / Brand Halaman"
-                                  value=${state.profile.title}
-                                  onInput=${(e) =>
-                                    setState((prev) => ({
-                                      ...prev,
-                                      profile: { ...prev.profile, title: e.target.value }
-                                    }))}
-                                  className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                />
-                                <input
-                                  type="text"
-                                  placeholder="Bio / Handle (mis. @nama_anda)"
-                                  value=${state.profile.bio}
-                                  onInput=${(e) =>
-                                    setState((prev) => ({
-                                      ...prev,
-                                      profile: { ...prev.profile, bio: e.target.value }
-                                    }))}
-                                  className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                />
-                              </div>
-                            </section>
-
-                            <section className="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-3">
-                              <span className="text-xs font-semibold text-white">Framer Motion Preset</span>
-                              <div className="grid grid-cols-3 gap-1.5">
-                                ${Object.entries(MOTION_PRESETS).map(([key, val]) => html`
-                                  <button
-                                    key=${key}
-                                    type="button"
-                                    onClick=${() => setState((prev) => ({ ...prev, motionPreset: key }))}
-                                    className=${`py-2 rounded-xl text-xs font-semibold transition ${
-                                      state.motionPreset === key
-                                        ? 'bg-white text-[#2e2938] shadow'
-                                        : 'bg-[#25202e] text-[#bfb8cd] hover:text-white'
-                                    }`}
-                                  >
-                                    ${val.label}
-                                  </button>
-                                `)}
-                              </div>
-                            </section>
-                          </div>
-
-                          <!-- Input Console: Link & Image -->
-                          <section className="glass-panel rounded-3xl overflow-hidden">
-                            <div className="flex border-b border-white/10 bg-[#25202e]/60 p-1.5 gap-1.5">
-                              <button
-                                type="button"
-                                onClick=${() => setActiveTab('link')}
-                                className=${`flex-1 py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
-                                  activeTab === 'link'
-                                    ? 'bg-white text-[#2e2938]'
-                                    : 'text-[#bfb8cd] hover:text-white'
-                                }`}
+                            <!-- Magnetic 60fps Centered Drag/Swipe Carousel Stage -->
+                            <div className="overflow-hidden pt-20 pb-8" style=${{ perspective: 1200 }}>
+                              <${motion.div}
+                                ref=${carouselRef}
+                                drag="x"
+                                dragConstraints=${{
+                                  left: ((filteredCustomerItems.length - 1) / 2 - (filteredCustomerItems.length - 1)) * cardStride - 40,
+                                  right: ((filteredCustomerItems.length - 1) / 2) * cardStride + 40
+                                }}
+                                dragElastic=${0.25}
+                                onDragEnd=${(_, info) => {
+                                  const swipeThreshold = 40;
+                                  const velocityThreshold = 240;
+                                  if (info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) {
+                                    setActiveIndex((i) => Math.min(filteredCustomerItems.length - 1, i + 1));
+                                  } else if (info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) {
+                                    setActiveIndex((i) => Math.max(0, i - 1));
+                                  }
+                                }}
+                                animate=${{
+                                  x: ((filteredCustomerItems.length - 1) / 2 - activeIndex) * cardStride
+                                }}
+                                transition=${{ type: 'spring', stiffness: 380, damping: 32, mass: 0.85 }}
+                                style=${{ gap: 16 }}
+                                className="flex items-center justify-center cursor-grab active:cursor-grabbing gpu-60fps select-none"
                               >
-                                <${Icon} name="Link" size=${15} />
-                                Input Link
-                              </button>
-                              <button
-                                type="button"
-                                onClick=${() => setActiveTab('image')}
-                                className=${`flex-1 py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
-                                  activeTab === 'image'
-                                    ? 'bg-white text-[#2e2938]'
-                                    : 'text-[#bfb8cd] hover:text-white'
-                                }`}
-                              >
-                                <${Icon} name="ImagePlus" size=${15} />
-                                Upload Gambar
-                              </button>
-                            </div>
-
-                            <div className="p-5">
-                              ${activeTab === 'link'
-                                ? html`
-                                    <form onSubmit=${handleAddLink} className="space-y-3">
-                                      <div className="grid sm:grid-cols-2 gap-3">
-                                        <input
-                                          type="text"
-                                          placeholder="Judul Tombol (mis. Katalog Produk)"
-                                          value=${linkTitle}
-                                          onInput=${(e) => setLinkTitle(e.target.value)}
-                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                        />
-                                        <input
-                                          type="text"
-                                          placeholder="https://tujuan-anda.com"
-                                          value=${linkUrl}
-                                          onInput=${(e) => setLinkUrl(e.target.value)}
-                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                        />
-                                      </div>
-                                      <div className="flex justify-end">
-                                        <button
-                                          type="submit"
-                                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] text-xs sm:text-sm font-bold transition shadow"
-                                        >
-                                          <${Icon} name="Plus" size=${16} />
-                                          Tambahkan Link
-                                        </button>
-                                      </div>
-                                    </form>
-                                  `
-                                : html`
-                                    <div className="space-y-4">
-                                      <div
-                                        onDragOver=${(e) => {
-                                          e.preventDefault();
-                                          setIsDragging(true);
+                                ${filteredCustomerItems.map((item, idx) => {
+                                  const offset = idx - activeIndex;
+                                  const isFocused = offset === 0;
+                                  const sideGrad = SIDE_GRADIENTS[idx % SIDE_GRADIENTS.length];
+                                  return html`
+                                    <div
+                                      key=${item.id}
+                                      style=${{ width: cardStride - 16 }}
+                                      className="shrink-0 flex items-center justify-center"
+                                    >
+                                      <${motion.div}
+                                        onClick=${() => {
+                                          if (isFocused) {
+                                            setDetailPopupItem(item);
+                                          } else {
+                                            setActiveIndex(idx);
+                                          }
                                         }}
-                                        onDragLeave=${() => setIsDragging(false)}
-                                        onDrop=${(e) => {
-                                          e.preventDefault();
-                                          setIsDragging(false);
-                                          handleImageFiles(e.dataTransfer.files);
+                                        animate=${{
+                                          opacity: isFocused ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.2),
+                                          scale: isFocused ? 1.05 : Math.max(0.8, 0.9 - Math.abs(offset) * 0.05),
+                                          rotateY: isFocused ? 0 : (offset < 0 ? 12 : -12),
+                                          y: isFocused ? [-10, -16, -10] : [0, -4, 0]
                                         }}
-                                        onClick=${() => fileInputRef.current && fileInputRef.current.click()}
-                                        className=${`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition ${
-                                          isDragging
-                                            ? 'border-white bg-white/10'
-                                            : 'border-white/20 hover:border-white/45 bg-[#25202e]/60'
+                                        transition=${{
+                                          scale: { type: 'spring', stiffness: 400, damping: 30 },
+                                          rotateY: { type: 'spring', stiffness: 360, damping: 28 },
+                                          opacity: { duration: 0.22 },
+                                          y: { duration: 3.4 + (idx % 3) * 0.5, repeat: Infinity, ease: 'easeInOut' }
+                                        }}
+                                        whileHover=${{ scale: isFocused ? 1.09 : 0.96, y: -16, rotateY: 0, zIndex: 30 }}
+                                        whileTap=${{ scale: 0.97 }}
+                                        className=${`gpu-60fps cursor-pointer w-full relative overflow-visible flex flex-col justify-end text-white transition-shadow ${
+                                          isFocused
+                                            ? 'h-64 sm:h-72 p-5 card-taper-active bg-gradient-to-b from-[#13394a] via-[#131e33] to-[#171926] z-20 ring-4 ring-slate-900/10'
+                                            : `h-52 sm:h-56 p-4 card-taper-side bg-gradient-to-b ${sideGrad} z-10`
                                         }`}
                                       >
-                                        <input
-                                          ref=${fileInputRef}
-                                          type="file"
-                                          accept="image/*"
-                                          className="hidden"
-                                          onChange=${(e) => handleImageFiles(e.target.files)}
-                                        />
-                                        <div className="flex flex-col items-center gap-2 text-[#bfb8cd]">
-                                          <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white">
-                                            <${Icon} name="Upload" size=${18} />
+                                      <!-- 3D Auto-Resize Pop-out Floating Media / Icon with Curved Corners -->
+                                      <${motion.div}
+                                        animate=${{ y: [0, -10, 0], rotateZ: isFocused ? [0, 1.5, -1.5, 0] : 0 }}
+                                        transition=${{ duration: 4.2 + idx * 0.4, repeat: Infinity, ease: 'easeInOut' }}
+                                        className=${`pointer-events-none mx-auto flex items-center justify-center popout-3d w-full ${
+                                          isFocused ? '-mt-20 mb-3' : '-mt-14 mb-2'
+                                        }`}
+                                      >
+                                        ${item.type === 'image' && item.src
+                                          ? html`<img
+                                              src=${item.src}
+                                              alt=${item.caption || 'Gambar'}
+                                              className=${`w-auto h-auto max-w-[92%] object-contain rounded-[22px] ${
+                                                isFocused ? 'max-h-48 sm:max-h-52' : 'max-h-32 sm:max-h-36'
+                                              }`}
+                                            />`
+                                          : html`
+                                              <div className=${`rounded-[22px] bg-white/20 backdrop-blur-md border border-white/40 flex items-center justify-center shadow-2xl ${
+                                                isFocused ? 'w-28 h-28' : 'w-20 h-20'
+                                              }`}>
+                                                <${Icon} name=${item.type === 'image' ? 'Image' : 'Globe'} size=${isFocused ? 48 : 34} className="text-white" />
+                                              </div>
+                                            `}
+                                      <//>
+
+                                      <!-- Card Title & Metadata -->
+                                      <div className="space-y-2.5 mt-2">
+                                        <h3 className=${`font-display font-bold tracking-tight truncate ${
+                                          isFocused ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'
+                                        }`}>
+                                          ${item.type === 'link' ? item.title : (item.caption || 'Galeri Gambar')}
+                                        </h3>
+
+                                        <div className="flex items-center justify-between gap-2">
+                                          <div className="text-[11px] text-white/80 truncate">
+                                            ${item.type === 'link' ? 'Tautan Web' : 'Media Gambar'}
                                           </div>
-                                          <p className="text-xs sm:text-sm font-semibold text-white">
-                                            Klik atau seret gambar ke sini
-                                          </p>
-                                          <p className="text-[11px] text-[#9b93aa]">
-                                            Otomatis dikompres & langsung sinkron ke halaman Customer
-                                          </p>
-                                        </div>
-                                      </div>
 
-                                      <div className="grid sm:grid-cols-2 gap-3">
-                                        <input
-                                          type="text"
-                                          placeholder="Judul / Caption gambar (opsional)"
-                                          value=${imageCaption}
-                                          onInput=${(e) => setImageCaption(e.target.value)}
-                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                        />
-                                        <input
-                                          type="text"
-                                          placeholder="Link tujuan saat gambar diklik (opsional)"
-                                          value=${imageLinkUrl}
-                                          onInput=${(e) => setImageLinkUrl(e.target.value)}
-                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
-                                        />
-                                      </div>
-
-                                      <form onSubmit=${handleAddExternalImage} className="pt-3 border-t border-white/10 flex flex-col sm:flex-row gap-2">
-                                        <input
-                                          type="text"
-                                          placeholder="Atau tempel URL gambar langsung (https://...)"
-                                          value=${imageExternalUrl}
-                                          onInput=${(e) => setImageExternalUrl(e.target.value)}
-                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2 text-xs sm:text-sm text-white placeholder-[#7c748c] flex-1"
-                                        />
-                                        <button
-                                          type="submit"
-                                          className="px-4 py-2 rounded-full bg-white/15 hover:bg-white text-white hover:text-[#2e2938] text-xs font-bold shrink-0 transition"
-                                        >
-                                          Pakai URL Gambar
-                                        </button>
-                                      </form>
-                                    </div>
-                                  `}
-                            </div>
-                          </section>
-
-                          <!-- Admin Item Manager -->
-                          <section className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-white">
-                                Konten Aktif (${state.items.length})
-                              </span>
-                              <div className="flex items-center gap-3 text-xs">
-                                <button type="button" onClick=${exportJson} className="text-[#bfb8cd] hover:text-white transition">
-                                  Ekspor JSON
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick=${() => importInputRef.current && importInputRef.current.click()}
-                                  className="text-[#bfb8cd] hover:text-white transition"
-                                >
-                                  Impor JSON
-                                </button>
-                                <input
-                                  ref=${importInputRef}
-                                  type="file"
-                                  accept="application/json"
-                                  className="hidden"
-                                  onChange=${importJson}
-                                />
-                                ${state.items.length > 0 && (
-                                  confirmClear
-                                    ? html`
-                                        <span className="inline-flex items-center gap-2">
-                                          <button type="button" onClick=${clearAll} className="text-red-300 font-semibold hover:underline">
-                                            Ya, Hapus Semua
-                                          </button>
-                                          <button type="button" onClick=${() => setConfirmClear(false)} className="text-[#9b93aa] hover:text-white">
-                                            Batal
-                                          </button>
-                                        </span>
-                                      `
-                                    : html`
-                                        <button type="button" onClick=${() => setConfirmClear(true)} className="text-[#9b93aa] hover:text-red-300 transition">
-                                          Kosongkan
-                                        </button>
-                                      `
-                                )}
-                              </div>
-                            </div>
-
-                            ${state.items.length === 0
-                              ? html`
-                                  <div className="glass-panel rounded-3xl p-8 text-center text-[#aba3bb] text-sm">
-                                    Belum ada konten. Tambahkan Link atau Upload Gambar di atas.
-                                  </div>
-                                `
-                              : html`
-                                  <div className="space-y-2.5">
-                                    <${AnimatePresence} initial=${false}>
-                                      ${state.items.map((item, idx) => html`
-                                        <${motion.div}
-                                          key=${item.id}
-                                          layout
-                                          initial=${{ opacity: 0, y: 12, scale: 0.98 }}
-                                          animate=${{ opacity: item.visible === false ? 0.45 : 1, y: 0, scale: 1 }}
-                                          exit=${{ opacity: 0, scale: 0.94, y: -8 }}
-                                          transition=${preset.transition}
-                                          className="glass-panel rounded-2xl p-3.5"
-                                        >
-                                          ${editingId === item.id
+                                          ${item.url
                                             ? html`
-                                                <div className="space-y-2.5">
-                                                  ${item.type === 'link'
-                                                    ? html`
-                                                        <div className="grid sm:grid-cols-2 gap-2">
-                                                          <input
-                                                            type="text"
-                                                            value=${editDraft.title || ''}
-                                                            onInput=${(e) => setEditDraft({ ...editDraft, title: e.target.value })}
-                                                            placeholder="Judul Link"
-                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
-                                                          />
-                                                          <input
-                                                            type="text"
-                                                            value=${editDraft.url || ''}
-                                                            onInput=${(e) => setEditDraft({ ...editDraft, url: e.target.value })}
-                                                            placeholder="URL"
-                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
-                                                          />
-                                                        </div>
-                                                      `
-                                                    : html`
-                                                        <div className="grid sm:grid-cols-2 gap-2">
-                                                          <input
-                                                            type="text"
-                                                            value=${editDraft.caption || ''}
-                                                            onInput=${(e) => setEditDraft({ ...editDraft, caption: e.target.value })}
-                                                            placeholder="Keterangan gambar"
-                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
-                                                          />
-                                                          <input
-                                                            type="text"
-                                                            value=${editDraft.url || ''}
-                                                            onInput=${(e) => setEditDraft({ ...editDraft, url: e.target.value })}
-                                                            placeholder="Link tujuan (opsional)"
-                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
-                                                          />
-                                                        </div>
-                                                      `}
-                                                  <div className="flex justify-end gap-2">
-                                                    <button type="button" onClick=${() => setEditingId(null)} className="px-3 py-1.5 text-xs rounded-full border border-white/15 text-[#bfb8cd]">
-                                                      Batal
-                                                    </button>
-                                                    <button type="button" onClick=${saveEdit} className="px-4 py-1.5 text-xs rounded-full bg-white text-[#2e2938] font-bold">
-                                                      Simpan
-                                                    </button>
-                                                  </div>
-                                                </div>
+                                                <a
+                                                  href=${item.url}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  onClick=${(e) => e.stopPropagation()}
+                                                  className="px-3 py-1 rounded-full bg-white/20 hover:bg-white text-white hover:text-slate-900 text-[11px] font-semibold backdrop-blur-sm transition shrink-0"
+                                                >
+                                                  Buka ↗
+                                                </a>
                                               `
                                             : html`
-                                                <div className="flex items-center gap-3">
-                                                  ${item.type === 'image'
-                                                    ? html`
-                                                        <div className="w-12 h-12 rounded-xl bg-[#25202e] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-                                                          ${item.src
-                                                            ? html`<img src=${item.src} alt=${item.caption || 'Gambar'} className="w-full h-full object-cover" />`
-                                                            : html`<${Icon} name="ImageOff" size=${16} className="text-[#9b93aa]" />`}
-                                                        </div>
-                                                      `
-                                                    : html`
-                                                        <div className="w-10 h-10 rounded-xl bg-[#25202e] border border-white/10 shrink-0 flex items-center justify-center text-white">
-                                                          <${Icon} name="Link2" size=${16} />
-                                                        </div>
-                                                      `}
-
-                                                  <div className="flex-1 min-w-0">
-                                                    <p className="text-sm font-semibold text-white truncate">
-                                                      ${item.type === 'link' ? item.title : (item.caption || 'Gambar Tanpa Caption')}
-                                                    </p>
-                                                    <p className="text-xs text-[#9b93aa] truncate">
-                                                      ${item.url || (item.type === 'image' ? 'Kartu Galeri' : '')}
-                                                    </p>
-                                                  </div>
-
-                                                  <div className="flex items-center gap-1 shrink-0">
-                                                    <button
-                                                      type="button"
-                                                      onClick=${() => moveItem(idx, -1)}
-                                                      disabled=${idx === 0}
-                                                      title="Naikkan"
-                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10 disabled:opacity-25"
-                                                    >
-                                                      <${Icon} name="ArrowUp" size=${14} />
-                                                    </button>
-                                                    <button
-                                                      type="button"
-                                                      onClick=${() => moveItem(idx, 1)}
-                                                      disabled=${idx === state.items.length - 1}
-                                                      title="Turunkan"
-                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10 disabled:opacity-25"
-                                                    >
-                                                      <${Icon} name="ArrowDown" size=${14} />
-                                                    </button>
-                                                    <button
-                                                      type="button"
-                                                      onClick=${() => toggleVisibility(item.id)}
-                                                      title=${item.visible === false ? 'Tampilkan' : 'Sembunyikan'}
-                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10"
-                                                    >
-                                                      <${Icon} name=${item.visible === false ? 'EyeOff' : 'Eye'} size=${14} />
-                                                    </button>
-                                                    <button
-                                                      type="button"
-                                                      onClick=${() => startEdit(item)}
-                                                      title="Edit"
-                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10"
-                                                    >
-                                                      <${Icon} name="Pencil" size=${14} />
-                                                    </button>
-                                                    <button
-                                                      type="button"
-                                                      onClick=${() => deleteItem(item.id)}
-                                                      title="Hapus"
-                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-red-300 hover:bg-white/10"
-                                                    >
-                                                      <${Icon} name="Trash2" size=${14} />
-                                                    </button>
-                                                  </div>
-                                                </div>
+                                                <button
+                                                  type="button"
+                                                  onClick=${(e) => {
+                                                    e.stopPropagation();
+                                                    setLightboxItem(item);
+                                                  }}
+                                                  className="px-3 py-1 rounded-full bg-white/20 hover:bg-white text-white hover:text-slate-900 text-[11px] font-semibold backdrop-blur-sm transition shrink-0"
+                                                >
+                                                  Lihat
+                                                </button>
                                               `}
-                                        <//>
-                                      `)}
-                                    <//>
-                                  </div>
-                                `}
-                          </section>
+                                        </div>
+                                      </div>
+                                      <//>
+                                    </div>
+                                  `;
+                                })}
+                              <//>
+                            </div>
+
+                          <!-- Magnetic Active Dot Indicator -->
+                            ${filteredCustomerItems.length > 1 && html`
+                              <div className="flex items-center justify-center gap-2 pt-1">
+                                ${filteredCustomerItems.map((it, idx) => html`
+                                  <button
+                                    key=${it.id}
+                                    type="button"
+                                    onClick=${() => setActiveIndex(idx)}
+                                    className="relative h-2 rounded-full transition-all"
+                                    style=${{ width: idx === activeIndex ? 26 : 8 }}
+                                  >
+                                    <span className="absolute inset-0 rounded-full bg-slate-300/70" />
+                                    ${idx === activeIndex && html`
+                                      <${motion.span}
+                                        layoutId="activeDot"
+                                        transition=${{ type: 'spring', stiffness: 450, damping: 30 }}
+                                        className="absolute inset-0 rounded-full bg-slate-900"
+                                      />
+                                    `}
+                                  </button>
+                                `)}
+                              </div>
+                            `}
+                          </div>
+                        `}
+
+                    <!-- Bottom Featured Detail Strip (like ADR1FT footer) -->
+                    ${activeItem && html`
+                      <${motion.section}
+                        key=${activeItem.id}
+                        initial=${{ opacity: 0, y: 10 }}
+                        animate=${{ opacity: 1, y: 0 }}
+                        transition=${{ duration: 0.22 }}
+                        className="pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="space-y-1.5 max-w-xl">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-900 font-display text-[11px] font-bold uppercase">
+                              ${activeItem.type === 'link' ? 'LINK' : 'IMG'}
+                            </span>
+                            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                              ${activeItem.type === 'link' ? activeItem.title : (activeItem.caption || 'Galeri Pilihan')}
+                            </h2>
+                            <div className="flex items-center gap-0.5 text-slate-900">
+                              ${[1, 2, 3, 4, 5].map((s) => html`<${Icon} key=${s} name="Star" size=${13} />`)}
+                            </div>
+                          </div>
+                          <p className="text-xs sm:text-sm text-slate-500 truncate">
+                            ${activeItem.description || activeItem.url || (state.profile.bio || 'Tekan kartu untuk melihat definisi singkat.')}
+                          </p>
                         </div>
-                      `}
-              </div>
-            </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          ${activeItem.url
+                            ? html`
+                                <a
+                                  href=${activeItem.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-md transition"
+                                >
+                                  <span>Kunjungi Link</span>
+                                  <${Icon} name="ArrowUpRight" size=${14} />
+                                </a>
+                              `
+                            : html`
+                                <button
+                                  type="button"
+                                  onClick=${() => setLightboxItem(activeItem)}
+                                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-md transition"
+                                >
+                                  <span>Perbesar Gambar</span>
+                                  <${Icon} name="Maximize2" size=${14} />
+                                </button>
+                              `}
+                        </div>
+                      <//>
+                    `}
+                  </main>
+                `
+              : !isAdminLoggedIn
+                ? html`
+                    <!-- VIEW 2A: ADMIN LOGIN GATE -->
+                    <main className="relative z-10 py-10 flex items-center justify-center">
+                      <${motion.div}
+                        key=${loginShakeKey}
+                        initial=${{ opacity: 0, y: 18, scale: 0.97 }}
+                        animate=${loginError ? { opacity: 1, y: 0, scale: 1, x: [0, -8, 8, -5, 5, 0] } : { opacity: 1, y: 0, scale: 1 }}
+                        transition=${{ duration: 0.35 }}
+                        className="w-full max-w-sm rounded-3xl bg-white border border-slate-200 p-6 sm:p-7 shadow-xl space-y-5"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow">
+                            <${Icon} name="ShieldCheck" size=${22} />
+                          </div>
+                          <div>
+                            <h1 className="font-display text-lg font-bold text-slate-900">Login Admin</h1>
+                            <p className="text-xs text-slate-500">Kelola link, gambar & Supabase</p>
+                          </div>
+                        </div>
+
+                        <form onSubmit=${handleAdminLogin} className="space-y-3.5">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-slate-600">Admin ID</label>
+                            <input
+                              type="text"
+                              placeholder="Admin"
+                              value=${loginId}
+                              onInput=${(e) => {
+                                setLoginId(e.target.value);
+                                if (loginError) setLoginError('');
+                              }}
+                              className="w-full rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-slate-600">Password</label>
+                            <div className="relative">
+                              <input
+                                type=${showPass ? 'text' : 'password'}
+                                placeholder="Masukkan password"
+                                value=${loginPass}
+                                onInput=${(e) => {
+                                  setLoginPass(e.target.value);
+                                  if (loginError) setLoginError('');
+                                }}
+                                className="w-full rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none pl-4 pr-10 py-2.5 text-sm text-slate-900"
+                              />
+                              <button
+                                type="button"
+                                onClick=${() => setShowPass((v) => !v)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-800"
+                              >
+                                <${Icon} name=${showPass ? 'EyeOff' : 'Eye'} size=${16} />
+                              </button>
+                            </div>
+                          </div>
+
+                          ${loginError && html`
+                            <p className="text-xs text-red-600 font-medium">${loginError}</p>
+                          `}
+
+                          <button
+                            type="submit"
+                            className="w-full py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow"
+                          >
+                            <${Icon} name="LogIn" size=${16} />
+                            Masuk ke Admin
+                          </button>
+                        </form>
+                      <//>
+                    </main>
+                  `
+                : html`
+                    <!-- VIEW 2B: ADMIN STUDIO PANEL -->
+                    <main className="relative z-10 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-display text-lg font-bold text-slate-900">Admin Studio</h2>
+                        <button
+                          type="button"
+                          onClick=${handleAdminLogout}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                        >
+                          <${Icon} name="LogOut" size=${13} />
+                          Logout Admin
+                        </button>
+                      </div>
+
+                      <!-- Supabase Connection Card -->
+                      <section className="rounded-3xl bg-white border border-slate-200 p-5 space-y-3 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className=${`w-2.5 h-2.5 rounded-full ${
+                              sbSyncState === 'live' ? 'bg-emerald-500' : sbSyncState === 'error' ? 'bg-red-500' : 'bg-slate-400'
+                            }`} />
+                            <span className="text-xs font-semibold text-slate-900">
+                              Database Supabase (${sbConnected ? 'Terhubung & Auto-Sync' : 'Belum Terhubung'})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick=${() => setShowSqlModal(true)}
+                              className="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium transition"
+                            >
+                              Lihat SQL Setup
+                            </button>
+                            ${sbConnected && html`
+                              <button
+                                type="button"
+                                onClick=${handleDisconnectSupabase}
+                                className="px-3 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-medium transition"
+                              >
+                                Putus
+                              </button>
+                            `}
+                          </div>
+                        </div>
+
+                        <form onSubmit=${handleSaveSupabaseConfig} className="grid sm:grid-cols-12 gap-2.5">
+                          <input
+                            type="text"
+                            placeholder="Supabase Project URL (https://xxx.supabase.co)"
+                            value=${sbInputUrl}
+                            onInput=${(e) => setSbInputUrl(e.target.value)}
+                            className="sm:col-span-5 rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-3.5 py-2 text-xs text-slate-900"
+                          />
+                          <input
+                            type="password"
+                            placeholder="Supabase Anon Public Key"
+                            value=${sbInputKey}
+                            onInput=${(e) => setSbInputKey(e.target.value)}
+                            className="sm:col-span-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-3.5 py-2 text-xs text-slate-900"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Page ID"
+                            value=${sbInputPageId}
+                            onInput=${(e) => setSbInputPageId(e.target.value)}
+                            className="sm:col-span-1 rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-3 py-2 text-xs text-slate-900"
+                          />
+                          <button
+                            type="submit"
+                            className="sm:col-span-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2 px-3 transition shadow"
+                          >
+                            ${sbConnected ? 'Update' : 'Hubungkan'}
+                          </button>
+                        </form>
+
+                        ${sbError && html`
+                          <p className="text-xs text-red-600">
+                            Error Supabase: ${sbError}
+                          </p>
+                        `}
+                      </section>
+
+                      <!-- Profile & Motion Settings -->
+                      <div className="grid md:grid-cols-3 gap-4">
+                        <section className="md:col-span-2 rounded-3xl bg-white border border-slate-200 p-5 space-y-3 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-slate-900">Identitas Halaman Customer</span>
+                            <span className="text-[11px] text-slate-400">${statusMsg}</span>
+                          </div>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <input
+                              type="text"
+                              placeholder="Nama / Brand Halaman"
+                              value=${state.profile.title}
+                              onInput=${(e) =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  profile: { ...prev.profile, title: e.target.value }
+                                }))}
+                              className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Bio / Deskripsi singkat"
+                              value=${state.profile.bio}
+                              onInput=${(e) =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  profile: { ...prev.profile, bio: e.target.value }
+                                }))}
+                              className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                            />
+                          </div>
+                        </section>
+
+                        <section className="rounded-3xl bg-white border border-slate-200 p-5 flex flex-col justify-between gap-3 shadow-sm">
+                          <span className="text-xs font-semibold text-slate-900">Framer Motion Preset</span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            ${Object.entries(MOTION_PRESETS).map(([key, val]) => html`
+                              <button
+                                key=${key}
+                                type="button"
+                                onClick=${() => setState((prev) => ({ ...prev, motionPreset: key }))}
+                                className=${`py-2 rounded-xl text-xs font-semibold transition ${
+                                  state.motionPreset === key
+                                    ? 'bg-slate-900 text-white shadow'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
+                              >
+                                ${val.label}
+                              </button>
+                            `)}
+                          </div>
+                        </section>
+                      </div>
+
+                      <!-- Input Console: Link & Image -->
+                      <section className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-sm">
+                        <div className="flex border-b border-slate-200 bg-slate-50 p-1.5 gap-1.5">
+                          <button
+                            type="button"
+                            onClick=${() => setActiveTab('link')}
+                            className=${`flex-1 py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
+                              activeTab === 'link'
+                                ? 'bg-slate-900 text-white shadow'
+                                : 'text-slate-500 hover:text-slate-900'
+                            }`}
+                          >
+                            <${Icon} name="Link" size=${15} />
+                            Input Link
+                          </button>
+                          <button
+                            type="button"
+                            onClick=${() => setActiveTab('image')}
+                            className=${`flex-1 py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
+                              activeTab === 'image'
+                                ? 'bg-slate-900 text-white shadow'
+                                : 'text-slate-500 hover:text-slate-900'
+                            }`}
+                          >
+                            <${Icon} name="ImagePlus" size=${15} />
+                            Upload Gambar
+                          </button>
+                        </div>
+
+                        <div className="p-5">
+                          ${activeTab === 'link'
+                            ? html`
+                                <form onSubmit=${handleAddLink} className="space-y-3">
+                                  <div className="grid sm:grid-cols-2 gap-3">
+                                    <input
+                                      type="text"
+                                      placeholder="Judul Tombol (mis. Katalog Produk)"
+                                      value=${linkTitle}
+                                      onInput=${(e) => setLinkTitle(e.target.value)}
+                                      className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                                    />
+                                    <input
+                                      type="text"
+                                      placeholder="https://tujuan-anda.com"
+                                      value=${linkUrl}
+                                      onInput=${(e) => setLinkUrl(e.target.value)}
+                                      className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                                    />
+                                  </div>
+                                  <input
+                                    type="text"
+                                    placeholder="Definisi singkat / deskripsi (muncul saat kartu ditekan)"
+                                    value=${linkDesc}
+                                    onInput=${(e) => setLinkDesc(e.target.value)}
+                                    className="w-full rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                                  />
+                                  <div className="flex justify-end">
+                                    <button
+                                      type="submit"
+                                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition shadow"
+                                    >
+                                      <${Icon} name="Plus" size=${16} />
+                                      Tambahkan Link
+                                    </button>
+                                  </div>
+                                </form>
+                              `
+                            : html`
+                                <div className="space-y-4">
+                                  <div
+                                    onDragOver=${(e) => {
+                                      e.preventDefault();
+                                      setIsDragging(true);
+                                    }}
+                                    onDragLeave=${() => setIsDragging(false)}
+                                    onDrop=${(e) => {
+                                      e.preventDefault();
+                                      setIsDragging(false);
+                                      handleImageFiles(e.dataTransfer.files);
+                                    }}
+                                    onClick=${() => fileInputRef.current && fileInputRef.current.click()}
+                                    className=${`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                                      isDragging
+                                        ? 'border-slate-900 bg-slate-100'
+                                        : 'border-slate-300 hover:border-slate-500 bg-slate-50'
+                                    }`}
+                                  >
+                                    <input
+                                      ref=${fileInputRef}
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange=${(e) => handleImageFiles(e.target.files)}
+                                    />
+                                    <div className="flex flex-col items-center gap-2 text-slate-500">
+                                      <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-800">
+                                        <${Icon} name="Upload" size=${18} />
+                                      </div>
+                                      <p className="text-xs sm:text-sm font-semibold text-slate-800">
+                                        Klik atau seret gambar ke sini
+                                      </p>
+                                      <p className="text-[11px] text-slate-400">
+                                        Otomatis dikompres & langsung sinkron ke halaman Customer
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid sm:grid-cols-2 gap-3">
+                                    <input
+                                      type="text"
+                                      placeholder="Judul / Caption gambar (opsional)"
+                                      value=${imageCaption}
+                                      onInput=${(e) => setImageCaption(e.target.value)}
+                                      className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                                    />
+                                    <input
+                                      type="text"
+                                      placeholder="Link tujuan saat gambar diklik (opsional)"
+                                      value=${imageLinkUrl}
+                                      onInput=${(e) => setImageLinkUrl(e.target.value)}
+                                      className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                                    />
+                                  </div>
+                                  <input
+                                    type="text"
+                                    placeholder="Definisi singkat / penjelasan gambar (muncul saat kartu ditekan)"
+                                    value=${imageDesc}
+                                    onInput=${(e) => setImageDesc(e.target.value)}
+                                    className="w-full rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2.5 text-sm text-slate-900"
+                                  />
+
+                                  <form onSubmit=${handleAddExternalImage} className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+                                    <input
+                                      type="text"
+                                      placeholder="Atau tempel URL gambar langsung (https://...)"
+                                      value=${imageExternalUrl}
+                                      onInput=${(e) => setImageExternalUrl(e.target.value)}
+                                      className="rounded-2xl bg-slate-50 border border-slate-200 focus:border-slate-900 focus:outline-none px-4 py-2 text-xs sm:text-sm text-slate-900 flex-1"
+                                    />
+                                    <button
+                                      type="submit"
+                                      className="px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition"
+                                    >
+                                      Pakai URL Gambar
+                                    </button>
+                                  </form>
+                                </div>
+                              `}
+                        </div>
+                      </section>
+
+                      <!-- Admin Item Manager -->
+                      <section className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-900">
+                            Konten Aktif (${state.items.length})
+                          </span>
+                          <div className="flex items-center gap-3 text-xs">
+                            <button type="button" onClick=${exportJson} className="text-slate-500 hover:text-slate-900 transition">
+                              Ekspor JSON
+                            </button>
+                            <button
+                              type="button"
+                              onClick=${() => importInputRef.current && importInputRef.current.click()}
+                              className="text-slate-500 hover:text-slate-900 transition"
+                            >
+                              Impor JSON
+                            </button>
+                            <input
+                              ref=${importInputRef}
+                              type="file"
+                              accept="application/json"
+                              className="hidden"
+                              onChange=${importJson}
+                            />
+                            ${state.items.length > 0 && (
+                              confirmClear
+                                ? html`
+                                    <span className="inline-flex items-center gap-2">
+                                      <button type="button" onClick=${clearAll} className="text-red-600 font-semibold hover:underline">
+                                        Ya, Hapus Semua
+                                      </button>
+                                      <button type="button" onClick=${() => setConfirmClear(false)} className="text-slate-400 hover:text-slate-700">
+                                        Batal
+                                      </button>
+                                    </span>
+                                  `
+                                : html`
+                                    <button type="button" onClick=${() => setConfirmClear(true)} className="text-slate-400 hover:text-red-600 transition">
+                                      Kosongkan
+                                    </button>
+                                  `
+                            )}
+                          </div>
+                        </div>
+
+                        ${state.items.length === 0
+                          ? html`
+                              <div className="rounded-3xl bg-white border border-slate-200 p-8 text-center text-slate-400 text-sm">
+                                Belum ada konten. Tambahkan Link atau Upload Gambar di atas.
+                              </div>
+                            `
+                          : html`
+                              <div className="space-y-2.5">
+                                <${AnimatePresence} initial=${false}>
+                                  ${state.items.map((item, idx) => html`
+                                    <${motion.div}
+                                      key=${item.id}
+                                      layout
+                                      initial=${{ opacity: 0, y: 12, scale: 0.98 }}
+                                      animate=${{ opacity: item.visible === false ? 0.45 : 1, y: 0, scale: 1 }}
+                                      exit=${{ opacity: 0, scale: 0.94, y: -8 }}
+                                      transition=${preset.transition}
+                                      className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-sm"
+                                    >
+                                      ${editingId === item.id
+                                        ? html`
+                                            <div className="space-y-2.5">
+                                              ${item.type === 'link'
+                                                ? html`
+                                                    <div className="grid sm:grid-cols-2 gap-2">
+                                                      <input
+                                                        type="text"
+                                                        value=${editDraft.title || ''}
+                                                        onInput=${(e) => setEditDraft({ ...editDraft, title: e.target.value })}
+                                                        placeholder="Judul Link"
+                                                        className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                                                      />
+                                                      <input
+                                                        type="text"
+                                                        value=${editDraft.url || ''}
+                                                        onInput=${(e) => setEditDraft({ ...editDraft, url: e.target.value })}
+                                                        placeholder="URL"
+                                                        className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                                                      />
+                                                    </div>
+                                                  `
+                                                : html`
+                                                    <div className="grid sm:grid-cols-2 gap-2">
+                                                      <input
+                                                        type="text"
+                                                        value=${editDraft.caption || ''}
+                                                        onInput=${(e) => setEditDraft({ ...editDraft, caption: e.target.value })}
+                                                        placeholder="Keterangan gambar"
+                                                        className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                                                      />
+                                                      <input
+                                                        type="text"
+                                                        value=${editDraft.url || ''}
+                                                        onInput=${(e) => setEditDraft({ ...editDraft, url: e.target.value })}
+                                                        placeholder="Link tujuan (opsional)"
+                                                        className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                                                      />
+                                                    </div>
+                                                  `}
+                                              <input
+                                                type="text"
+                                                value=${editDraft.description || ''}
+                                                onInput=${(e) => setEditDraft({ ...editDraft, description: e.target.value })}
+                                                placeholder="Definisi singkat / deskripsi"
+                                                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                                              />
+                                              <div className="flex justify-end gap-2">
+                                                <button type="button" onClick=${() => setEditingId(null)} className="px-3 py-1.5 text-xs rounded-full border border-slate-200 text-slate-600">
+                                                  Batal
+                                                </button>
+                                                <button type="button" onClick=${saveEdit} className="px-4 py-1.5 text-xs rounded-full bg-slate-900 text-white font-bold">
+                                                  Simpan
+                                                </button>
+                                              </div>
+                                            </div>
+                                          `
+                                        : html`
+                                            <div className="flex items-center gap-3">
+                                              ${item.type === 'image'
+                                                ? html`
+                                                    <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                                      ${item.src
+                                                        ? html`<img src=${item.src} alt=${item.caption || 'Gambar'} className="w-full h-full object-cover" />`
+                                                        : html`<${Icon} name="ImageOff" size=${16} className="text-slate-400" />`}
+                                                    </div>
+                                                  `
+                                                : html`
+                                                    <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center text-slate-700">
+                                                      <${Icon} name="Link2" size=${16} />
+                                                    </div>
+                                                  `}
+
+                                              <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-semibold text-slate-900 truncate">
+                                                  ${item.type === 'link' ? item.title : (item.caption || 'Gambar Tanpa Caption')}
+                                                </p>
+                                                <p className="text-xs text-slate-400 truncate">
+                                                  ${item.url || (item.type === 'image' ? 'Kartu Galeri' : '')}
+                                                </p>
+                                              </div>
+
+                                              <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                  type="button"
+                                                  onClick=${() => moveItem(idx, -1)}
+                                                  disabled=${idx === 0}
+                                                  title="Naikkan"
+                                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-25"
+                                                >
+                                                  <${Icon} name="ArrowUp" size=${14} />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick=${() => moveItem(idx, 1)}
+                                                  disabled=${idx === state.items.length - 1}
+                                                  title="Turunkan"
+                                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-25"
+                                                >
+                                                  <${Icon} name="ArrowDown" size=${14} />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick=${() => toggleVisibility(item.id)}
+                                                  title=${item.visible === false ? 'Tampilkan' : 'Sembunyikan'}
+                                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                                                >
+                                                  <${Icon} name=${item.visible === false ? 'EyeOff' : 'Eye'} size=${14} />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick=${() => startEdit(item)}
+                                                  title="Edit"
+                                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                                                >
+                                                  <${Icon} name="Pencil" size=${14} />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick=${() => deleteItem(item.id)}
+                                                  title="Hapus"
+                                                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-slate-100"
+                                                >
+                                                  <${Icon} name="Trash2" size=${14} />
+                                                </button>
+                                              </div>
+                                            </div>
+                                          `}
+                                    <//>
+                                  `)}
+                                <//>
+                              </div>
+                            `}
+                      </section>
+                    </main>
+                  `}
 
             <!-- SQL Setup Modal -->
             <${AnimatePresence}>
@@ -1893,33 +1967,126 @@ create policy "Public update showcase" on showcase_pages
                   animate=${{ opacity: 1 }}
                   exit=${{ opacity: 0 }}
                   onClick=${() => setShowSqlModal(false)}
-                  className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                  className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
                 >
                   <${motion.div}
                     initial=${{ scale: 0.92, opacity: 0 }}
                     animate=${{ scale: 1, opacity: 1 }}
                     exit=${{ scale: 0.92, opacity: 0 }}
                     onClick=${(e) => e.stopPropagation()}
-                    className="max-w-lg w-full rounded-3xl bg-[#2e2938] border border-white/15 p-5 sm:p-6 space-y-4 shadow-2xl"
+                    className="max-w-lg w-full rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4 shadow-2xl"
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="font-display text-base font-bold text-white">SQL Setup Supabase</h3>
-                      <button type="button" onClick=${() => setShowSqlModal(false)} className="text-xs text-[#aba3bb] hover:text-white">
+                      <h3 className="font-display text-base font-bold text-slate-900">SQL Setup Supabase</h3>
+                      <button type="button" onClick=${() => setShowSqlModal(false)} className="text-xs text-slate-400 hover:text-slate-800">
                         Tutup
                       </button>
                     </div>
-                    <p className="text-xs text-[#cfc8dc] leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Jalankan query berikut di <strong>Supabase Dashboard → SQL Editor</strong> untuk membuat tabel dan akses publik:
                     </p>
-                    <pre className="rounded-2xl bg-[#1d1924] border border-white/10 p-3.5 text-[11px] text-emerald-300 overflow-x-auto custom-scroll">${SUPABASE_SQL}</pre>
+                    <pre className="rounded-2xl bg-slate-900 p-3.5 text-[11px] text-emerald-300 overflow-x-auto">${SUPABASE_SQL}</pre>
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick=${handleCopySql}
-                        className="px-4 py-2 rounded-full bg-white text-[#2e2938] text-xs font-bold shadow"
+                        className="px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold shadow"
                       >
                         Salin SQL
                       </button>
+                    </div>
+                  <//>
+                <//>
+              `}
+            <//>
+
+            <!-- Detail Definition Popup Modal (on card click) -->
+            <${AnimatePresence}>
+              ${detailPopupItem && html`
+                <${motion.div}
+                  initial=${{ opacity: 0 }}
+                  animate=${{ opacity: 1 }}
+                  exit=${{ opacity: 0 }}
+                  onClick=${() => setDetailPopupItem(null)}
+                  className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                  <${motion.div}
+                    initial=${{ scale: 0.88, y: 24, opacity: 0 }}
+                    animate=${{ scale: 1, y: 0, opacity: 1 }}
+                    exit=${{ scale: 0.9, y: 16, opacity: 0 }}
+                    transition=${preset.transition}
+                    onClick=${(e) => e.stopPropagation()}
+                    className="max-w-md w-full rounded-[28px] bg-white border border-slate-200 overflow-hidden shadow-2xl"
+                  >
+                    <div className="bg-gradient-to-br from-[#13394a] via-[#131e33] to-[#171926] p-6 text-white relative">
+                      <button
+                        type="button"
+                        onClick=${() => setDetailPopupItem(null)}
+                        className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+                        title="Tutup"
+                      >
+                        <${Icon} name="X" size=${15} />
+                      </button>
+
+                      <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                          ${detailPopupItem.type === 'image' && detailPopupItem.src
+                            ? html`<img src=${detailPopupItem.src} alt=${detailPopupItem.caption || 'Gambar'} className="w-full h-full object-cover" />`
+                            : html`<${Icon} name=${detailPopupItem.type === 'image' ? 'Image' : 'Globe'} size=${28} className="text-white" />`}
+                        </div>
+                        <div className="min-w-0 pr-6">
+                          <span className="inline-block px-2 py-0.5 rounded bg-amber-400 text-slate-900 font-display text-[10px] font-bold uppercase mb-1">
+                            ${detailPopupItem.type === 'link' ? 'LINK' : 'GAMBAR'}
+                          </span>
+                          <h3 className="font-display text-lg font-bold leading-snug truncate">
+                            ${detailPopupItem.type === 'link' ? detailPopupItem.title : (detailPopupItem.caption || 'Galeri Pilihan')}
+                          </h3>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-6 space-y-4">
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          Definisi Singkat
+                        </span>
+                        <p className="text-sm text-slate-700 leading-relaxed">
+                          ${detailPopupItem.description || (detailPopupItem.url ? 'Tautan menuju ' + detailPopupItem.url : 'Item galeri visual pada halaman showcase ini.')}
+                        </p>
+                      </div>
+
+                      ${detailPopupItem.url && html`
+                        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-500 truncate">
+                          ${detailPopupItem.url}
+                        </div>
+                      `}
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        ${detailPopupItem.type === 'image' && detailPopupItem.src && html`
+                          <button
+                            type="button"
+                            onClick=${() => {
+                              const item = detailPopupItem;
+                              setDetailPopupItem(null);
+                              setLightboxItem(item);
+                            }}
+                            className="px-4 py-2 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+                          >
+                            Perbesar Gambar
+                          </button>
+                        `}
+                        ${detailPopupItem.url && html`
+                          <a
+                            href=${detailPopupItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow transition"
+                          >
+                            <span>Kunjungi</span>
+                            <${Icon} name="ArrowUpRight" size=${14} />
+                          </a>
+                        `}
+                      </div>
                     </div>
                   <//>
                 <//>
@@ -1934,7 +2101,7 @@ create policy "Public update showcase" on showcase_pages
                   animate=${{ opacity: 1 }}
                   exit=${{ opacity: 0 }}
                   onClick=${() => setLightboxItem(null)}
-                  className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                  className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
                 >
                   <${motion.div}
                     initial=${{ scale: 0.9, opacity: 0 }}
@@ -1942,15 +2109,15 @@ create policy "Public update showcase" on showcase_pages
                     exit=${{ scale: 0.9, opacity: 0 }}
                     transition=${preset.transition}
                     onClick=${(e) => e.stopPropagation()}
-                    className="max-w-xl w-full rounded-3xl bg-[#2e2938] border border-white/15 overflow-hidden shadow-2xl"
+                    className="max-w-xl w-full rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-2xl"
                   >
-                    <img src=${lightboxItem.src} alt=${lightboxItem.caption || 'Gambar'} className="w-full max-h-[75vh] object-contain bg-black/40" />
-                    <div className="px-5 py-3.5 flex items-center justify-between border-t border-white/10">
-                      <span className="text-sm font-semibold text-white">${lightboxItem.caption || 'Pratinjau Gambar'}</span>
+                    <img src=${lightboxItem.src} alt=${lightboxItem.caption || 'Gambar'} className="w-full max-h-[75vh] object-contain bg-slate-100" />
+                    <div className="px-5 py-3.5 flex items-center justify-between border-t border-slate-100">
+                      <span className="text-sm font-semibold text-slate-900">${lightboxItem.caption || 'Pratinjau Gambar'}</span>
                       <button
                         type="button"
                         onClick=${() => setLightboxItem(null)}
-                        className="px-4 py-1.5 rounded-full bg-white text-[#2e2938] text-xs font-bold"
+                        className="px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold"
                       >
                         Tutup
                       </button>
@@ -1963,8 +2130,35 @@ create policy "Public update showcase" on showcase_pages
         `;
       }
 
+      class ErrorBoundary extends React.Component {
+        constructor(props) {
+          super(props);
+          this.state = { hasError: false, message: '' };
+        }
+        static getDerivedStateFromError(error) {
+          return { hasError: true, message: error && error.message ? error.message : 'Terjadi kesalahan tampilan' };
+        }
+        render() {
+          if (this.state.hasError) {
+            return html`
+              <div className="spatial-shell rounded-3xl p-8 text-center space-y-3">
+                <p className="text-sm font-semibold text-slate-800">${this.state.message}</p>
+                <button
+                  type="button"
+                  onClick=${() => window.location.reload()}
+                  className="px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold"
+                >
+                  Muat Ulang
+                </button>
+              </div>
+            `;
+          }
+          return this.props.children;
+        }
+      }
+
       const root = ReactDOM.createRoot(document.getElementById('root'));
-      root.render(html`<${App} />`);
+      root.render(html`<${ErrorBoundary}><${App} /><//>`);
     })();
   </script>
 </body>
