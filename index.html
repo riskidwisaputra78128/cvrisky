@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Link & Image Showcase — Customer & Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #cbbdd9 0%, #c0b1d1 50%, #d4c6e0 100%);
+      color: #ffffff;
+    }
+    .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+    .app-shell {
+      background-color: #2e2938;
+      box-shadow: 0 32px 70px -15px rgba(34, 27, 48, 0.45);
+    }
+    .glass-panel {
+      background: rgba(68, 61, 82, 0.72);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .spotlight-card {
+      background: linear-gradient(165deg, #dfd7ea 0%, #ebe3ef 45%, #f3dec8 100%);
+    }
+    .spotlight-notch {
+      clip-path: path('M 0 0 L 100 0 L 100 100 L 0 100 Z');
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased flex items-center justify-center p-2 sm:p-5 md:p-8">
+  <div id="root" class="w-full max-w-6xl"></div>
+
+  <script>
+    (function () {
+      const { useState, useEffect, useRef, useMemo } = React;
+      const html = htm.bind(React.createElement);
+      const MotionLib = window.Motion || window.FramerMotion || {};
+      const motion = MotionLib.motion || new Proxy({}, {
+        get: (_, tag) => (props) => React.createElement(tag, props)
+      });
+      const AnimatePresence = MotionLib.AnimatePresence || (({ children }) => children);
+
+      const STORAGE_KEY = 'linktree_blank_canvas_v1';
+      const AUTH_KEY = 'linktree_admin_auth_v1';
+      const ADMIN_ID = 'Admin';
+      const ADMIN_PASS = 'Admin190702';
+
+      const MOTION_PRESETS = {
+        spring: {
+          label: 'Spring',
+          transition: { type: 'spring', stiffness: 360, damping: 26 }
+        },
+        smooth: {
+          label: 'Smooth',
+          transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+        },
+        snappy: {
+          label: 'Snappy',
+          transition: { type: 'spring', stiffness: 520, damping: 32 }
+        }
+      };
+
+      const CARD_TINTS = [
+        'from-[#ece9f4] to-[#f7f4fb]',
+        'from-[#e9ecef] to-[#f8f9fa]',
+        'from-[#d6ebe6] to-[#eaf6f3]',
+        'from-[#f3ebd8] to-[#faf5ea]'
+      ];
+
+      function normalizeUrl(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return '';
+        if (/^https?:\/\//i.test(trimmed)) return trimmed;
+        return 'https://' + trimmed;
+      }
+
+      function encodeShareState(state) {
+        try {
+          const sharePayload = {
+            profile: state.profile,
+            motionPreset: state.motionPreset,
+            items: state.items.map((item) => {
+              if (item.type === 'image' && item.src && item.src.startsWith('data:') && item.src.length > 18000) {
+                return { ...item, src: '', omittedLargeImage: true };
+              }
+              return item;
+            })
+          };
+          const json = JSON.stringify(sharePayload);
+          const bytes = new TextEncoder().encode(json);
+          let binary = '';
+          for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          if (b64.length > 32000) return null;
+          return b64;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function decodeShareState(hashStr) {
+        try {
+          if (!hashStr || !hashStr.includes('data=')) return null;
+          const match = hashStr.match(/data=([A-Za-z0-9\-_]+)/);
+          if (!match) return null;
+          let b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          const binary = atob(b64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          const json = new TextDecoder().decode(bytes);
+          const parsed = JSON.parse(json);
+          if (parsed && Array.isArray(parsed.items)) {
+            return {
+              profile: parsed.profile || { title: '', bio: '' },
+              motionPreset: parsed.motionPreset || 'spring',
+              items: parsed.items
+            };
+          }
+          return null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // Default initial page is ALWAYS 'customer' unless #view=admin is explicitly in the URL
+      function detectInitialPage() {
+        const h = window.location.hash || '';
+        if (h.includes('view=admin') || h.includes('#/admin')) return 'admin';
+        return 'customer';
+      }
+
+      function compressImageFile(file, maxWidth = 720, quality = 0.78) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Format gambar tidak didukung.'));
+            img.onload = () => {
+              let w = img.width;
+              let h = img.height;
+              if (w > maxWidth) {
+                h = Math.round((h * maxWidth) / w);
+                w = maxWidth;
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve(dataUrl);
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function Icon({ name, size = 16, className = '' }) {
+        const ref = useRef(null);
+        useEffect(() => {
+          if (ref.current && window.lucide && window.lucide.icons && window.lucide.icons[name]) {
+            ref.current.innerHTML = '';
+            const svg = window.lucide.createElement(window.lucide.icons[name]);
+            svg.setAttribute('width', size);
+            svg.setAttribute('height', size);
+            if (className) svg.setAttribute('class', className);
+            ref.current.appendChild(svg);
+          }
+        }, [name, size, className]);
+        return html`<span ref=${ref} className="inline-flex items-center justify-center shrink-0" />`;
+      }
+
+      function App() {
+        const [state, setState] = useState(() => {
+          const fromHash = decodeShareState(window.location.hash);
+          if (fromHash) return fromHash;
+          try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+              const parsed = JSON.parse(saved);
+              if (parsed && Array.isArray(parsed.items)) return parsed;
+            }
+          } catch (e) {}
+          return {
+            profile: { title: '', bio: '' },
+            motionPreset: 'spring',
+            items: []
+          };
+        });
+
+        const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
+          try {
+            return sessionStorage.getItem(AUTH_KEY) === 'true';
+          } catch (e) {
+            return false;
+          }
+        });
+        const [loginId, setLoginId] = useState('');
+        const [loginPass, setLoginPass] = useState('');
+        const [showPass, setShowPass] = useState(false);
+        const [loginError, setLoginError] = useState('');
+        const [loginShakeKey, setLoginShakeKey] = useState(0);
+
+        const [page, setPage] = useState(detectInitialPage);
+        const [customerFilter, setCustomerFilter] = useState('all'); // 'all' | 'link' | 'image'
+        const [searchQuery, setSearchQuery] = useState('');
+        const [selectedSpotlightId, setSelectedSpotlightId] = useState(null);
+
+        const [activeTab, setActiveTab] = useState('link'); // 'link' | 'image'
+        const [linkTitle, setLinkTitle] = useState('');
+        const [linkUrl, setLinkUrl] = useState('');
+        const [imageCaption, setImageCaption] = useState('');
+        const [imageLinkUrl, setImageLinkUrl] = useState('');
+        const [imageExternalUrl, setImageExternalUrl] = useState('');
+        const [isDragging, setIsDragging] = useState(false);
+        const [statusMsg, setStatusMsg] = useState('Auto-sync aktif');
+        const [toast, setToast] = useState(null);
+        const [editingId, setEditingId] = useState(null);
+        const [editDraft, setEditDraft] = useState({});
+        const [confirmClear, setConfirmClear] = useState(false);
+        const [lightboxItem, setLightboxItem] = useState(null);
+        const fileInputRef = useRef(null);
+        const importInputRef = useRef(null);
+
+        function showToast(text, type = 'neutral') {
+          setToast({ text, type });
+          setTimeout(() => {
+            setToast((prev) => (prev && prev.text === text ? null : prev));
+          }, 2600);
+        }
+
+        // Auto-save to localStorage + URL hash sync
+        useEffect(() => {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {
+            setStatusMsg('Memori lokal penuh — hapus beberapa gambar');
+            return;
+          }
+          const encoded = encodeShareState(state);
+          const viewParam = page === 'admin' ? 'view=admin&' : 'view=customer&';
+          if (encoded) {
+            try {
+              window.history.replaceState(null, '', '#' + viewParam + 'data=' + encoded);
+              setStatusMsg('Auto-update & sinkron URL aktif');
+            } catch (e) {
+              setStatusMsg('Tersimpan otomatis (lokal)');
+            }
+          } else {
+            try {
+              window.history.replaceState(null, '', '#' + viewParam + 'local');
+            } catch (e) {}
+            setStatusMsg('Tersimpan lokal (gambar besar pakai Ekspor JSON)');
+          }
+        }, [state, page]);
+
+        const preset = MOTION_PRESETS[state.motionPreset] || MOTION_PRESETS.spring;
+
+        function handleAdminLogin(e) {
+          e.preventDefault();
+          const cleanId = loginId.trim().replace(/:$/, '');
+          if (cleanId === ADMIN_ID && loginPass === ADMIN_PASS) {
+            setIsAdminLoggedIn(true);
+            setLoginError('');
+            setLoginPass('');
+            try {
+              sessionStorage.setItem(AUTH_KEY, 'true');
+            } catch (err) {}
+            showToast('Login Admin berhasil');
+          } else {
+            setLoginError('ID atau Password salah. Gunakan ID: Admin');
+            setLoginShakeKey((k) => k + 1);
+          }
+        }
+
+        function handleAdminLogout() {
+          setIsAdminLoggedIn(false);
+          try {
+            sessionStorage.removeItem(AUTH_KEY);
+          } catch (err) {}
+          showToast('Sesi Admin dikunci');
+        }
+
+        function handleAddLink(e) {
+          e.preventDefault();
+          const url = normalizeUrl(linkUrl);
+          if (!url) {
+            showToast('Masukkan URL link terlebih dahulu', 'error');
+            return;
+          }
+          const title = linkTitle.trim() || url.replace(/^https?:\/\//, '');
+          const newItem = {
+            id: 'lnk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            type: 'link',
+            title,
+            url,
+            visible: true
+          };
+          setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
+          setLinkTitle('');
+          setLinkUrl('');
+          showToast('Link ditambahkan ke halaman Customer');
+        }
+
+        async function handleImageFiles(files) {
+          if (!files || !files.length) return;
+          const file = files[0];
+          if (!file.type.startsWith('image/')) {
+            showToast('Pilih file gambar (JPG, PNG, WebP)', 'error');
+            return;
+          }
+          try {
+            const compressed = await compressImageFile(file);
+            const newItem = {
+              id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              type: 'image',
+              src: compressed,
+              caption: imageCaption.trim(),
+              url: normalizeUrl(imageLinkUrl),
+              visible: true
+            };
+            setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
+            setImageCaption('');
+            setImageLinkUrl('');
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            showToast('Gambar diunggah & langsung tayang');
+          } catch (err) {
+            showToast(err.message || 'Gagal memproses gambar', 'error');
+          }
+        }
+
+        function handleAddExternalImage(e) {
+          e.preventDefault();
+          const src = normalizeUrl(imageExternalUrl);
+          if (!src) {
+            showToast('Masukkan URL gambar atau unggah file', 'error');
+            return;
+          }
+          const newItem = {
+            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            type: 'image',
+            src,
+            caption: imageCaption.trim(),
+            url: normalizeUrl(imageLinkUrl),
+            visible: true
+          };
+          setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
+          setImageExternalUrl('');
+          setImageCaption('');
+          setImageLinkUrl('');
+          showToast('Gambar URL ditambahkan');
+        }
+
+        function moveItem(index, dir) {
+          setState((prev) => {
+            const next = [...prev.items];
+            const target = index + dir;
+            if (target < 0 || target >= next.length) return prev;
+            const temp = next[index];
+            next[index] = next[target];
+            next[target] = temp;
+            return { ...prev, items: next };
+          });
+        }
+
+        function toggleVisibility(id) {
+          setState((prev) => ({
+            ...prev,
+            items: prev.items.map((it) => (it.id === id ? { ...it, visible: !it.visible } : it))
+          }));
+        }
+
+        function deleteItem(id) {
+          setState((prev) => ({
+            ...prev,
+            items: prev.items.filter((it) => it.id !== id)
+          }));
+          showToast('Item dihapus');
+        }
+
+        function startEdit(item) {
+          setEditingId(item.id);
+          setEditDraft({ ...item });
+        }
+
+        function saveEdit() {
+          setState((prev) => ({
+            ...prev,
+            items: prev.items.map((it) => {
+              if (it.id !== editingId) return it;
+              if (it.type === 'link') {
+                return {
+                  ...it,
+                  title: (editDraft.title || '').trim() || it.title,
+                  url: normalizeUrl(editDraft.url) || it.url
+                };
+              }
+              return {
+                ...it,
+                caption: (editDraft.caption || '').trim(),
+                url: normalizeUrl(editDraft.url || '')
+              };
+            })
+          }));
+          setEditingId(null);
+          setEditDraft({});
+          showToast('Perubahan disimpan');
+        }
+
+        function buildCustomerShareUrl() {
+          const base = window.location.href.split('#')[0];
+          const encoded = encodeShareState(state);
+          if (encoded) return base + '#view=customer&data=' + encoded;
+          return base + '#view=customer';
+        }
+
+        function copyShareLink() {
+          const url = buildCustomerShareUrl();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(
+              () => showToast('Link khusus Customer disalin!'),
+              () => fallbackCopy(url)
+            );
+          } else {
+            fallbackCopy(url);
+          }
+        }
+
+        function fallbackCopy(text) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('Link khusus Customer disalin!');
+          } catch (e) {
+            showToast('Salin URL langsung dari address bar');
+          }
+          document.body.removeChild(ta);
+        }
+
+        function exportJson() {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'linkpage-backup.json';
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON diunduh');
+        }
+
+        function importJson(e) {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (parsed && Array.isArray(parsed.items)) {
+                setState({
+                  profile: parsed.profile || { title: '', bio: '' },
+                  motionPreset: parsed.motionPreset || 'spring',
+                  items: parsed.items
+                });
+                showToast('Data berhasil dimuat');
+              } else {
+                showToast('Format JSON tidak sesuai', 'error');
+              }
+            } catch (err) {
+              showToast('Gagal membaca file JSON', 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        }
+
+        function clearAll() {
+          setState({
+            profile: { title: '', bio: '' },
+            motionPreset: state.motionPreset,
+            items: []
+          });
+          setConfirmClear(false);
+          showToast('Semua data dikosongkan');
+        }
+
+        const visibleItems = useMemo(
+          () => state.items.filter((it) => it.visible !== false),
+          [state.items]
+        );
+
+        const filteredCustomerItems = useMemo(() => {
+          const q = searchQuery.trim().toLowerCase();
+          return visibleItems.filter((it) => {
+            if (customerFilter !== 'all' && it.type !== customerFilter) return false;
+            if (!q) return true;
+            const text = ((it.title || '') + ' ' + (it.caption || '') + ' ' + (it.url || '')).toLowerCase();
+            return text.includes(q);
+          });
+        }, [visibleItems, customerFilter, searchQuery]);
+
+        const showcaseCards = useMemo(() => {
+          const imgs = visibleItems.filter((it) => it.type === 'image');
+          return (imgs.length > 0 ? imgs : visibleItems).slice(0, 4);
+        }, [visibleItems]);
+
+        const spotlightItem = useMemo(() => {
+          if (selectedSpotlightId) {
+            const found = visibleItems.find((it) => it.id === selectedSpotlightId);
+            if (found) return found;
+          }
+          const firstImage = visibleItems.find((it) => it.type === 'image' && it.src);
+          return firstImage || visibleItems[0] || null;
+        }, [visibleItems, selectedSpotlightId]);
+
+        const isAdmin = page === 'admin';
+
+        return html`
+          <div className="app-shell rounded-[28px] sm:rounded-[34px] p-4 sm:p-6 md:p-7 border border-white/10 relative overflow-hidden">
+            <!-- Subtle Ambient Floating Glows inside Dark Shell -->
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              <${motion.div}
+                animate=${{ y: [0, -18, 0], x: [0, 14, 0] }}
+                transition=${{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-purple-400/10 blur-3xl"
+              />
+              <${motion.div}
+                animate=${{ y: [0, 20, 0], x: [0, -12, 0] }}
+                transition=${{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-amber-300/10 blur-3xl"
+              />
+            </div>
+
+            <!-- Toast Notification -->
+            <${AnimatePresence}>
+              ${toast && html`
+                <${motion.div}
+                  key=${toast.text}
+                  initial=${{ opacity: 0, y: -14, scale: 0.95 }}
+                  animate=${{ opacity: 1, y: 0, scale: 1 }}
+                  exit=${{ opacity: 0, y: -14, scale: 0.95 }}
+                  transition=${{ duration: 0.2 }}
+                  className=${`fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-semibold shadow-2xl ${
+                    toast.type === 'error'
+                      ? 'bg-red-500 text-white'
+                      : 'bg-white text-[#2e2938]'
+                  }`}
+                >
+                  ${toast.text}
+                <//>
+              `}
+            <//>
+
+            <!-- Main Layout: Left Icon Rail + Content Area -->
+            <div className="relative z-10 flex flex-col lg:flex-row gap-5 md:gap-6">
+              <!-- Left Vertical Icon Rail (Desktop) / Top Compact Bar (Mobile) -->
+              <aside className="flex lg:flex-col items-center justify-between gap-4 lg:w-14 shrink-0">
+                <div className="flex lg:flex-col items-center gap-4 lg:gap-6">
+                  <!-- Brand Mark like 'CC' -->
+                  <button
+                    type="button"
+                    onClick=${() => setPage('customer')}
+                    className="font-display text-xl font-extrabold tracking-tighter text-white hover:opacity-80 transition"
+                    title="Halaman Customer"
+                  >
+                    CC
+                  </button>
+
+                  <!-- Icon Rail Buttons -->
+                  <nav className="flex lg:flex-col items-center gap-2 sm:gap-3">
+                    <button
+                      type="button"
+                      onClick=${() => {
+                        setPage('customer');
+                        setCustomerFilter('all');
+                      }}
+                      title="Beranda Customer"
+                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
+                        !isAdmin && customerFilter === 'all'
+                          ? 'bg-white text-[#2e2938] shadow-lg'
+                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <${Icon} name="Home" size=${18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick=${() => {
+                        setPage('customer');
+                        setCustomerFilter('image');
+                      }}
+                      title="Galeri Gambar"
+                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
+                        !isAdmin && customerFilter === 'image'
+                          ? 'bg-white text-[#2e2938] shadow-lg'
+                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <${Icon} name="Image" size=${18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick=${() => {
+                        setPage('customer');
+                        setCustomerFilter('link');
+                      }}
+                      title="Daftar Link"
+                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
+                        !isAdmin && customerFilter === 'link'
+                          ? 'bg-white text-[#2e2938] shadow-lg'
+                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <${Icon} name="Link2" size=${18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick=${copyShareLink}
+                      title="Salin Link Customer"
+                      className="w-10 h-10 rounded-full flex items-center justify-center text-[#a69eb5] hover:text-white hover:bg-white/10 transition"
+                    >
+                      <${Icon} name="Share2" size=${17} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick=${() => setPage('admin')}
+                      title="Admin Studio"
+                      className=${`w-10 h-10 rounded-full flex items-center justify-center transition ${
+                        isAdmin
+                          ? 'bg-white text-[#2e2938] shadow-lg'
+                          : 'text-[#a69eb5] hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <${Icon} name=${isAdminLoggedIn ? 'Settings' : 'Lock'} size=${18} />
+                    </button>
+                  </nav>
+                </div>
+
+                <!-- Bottom Rail Status / Logout -->
+                <div className="flex lg:flex-col items-center gap-2.5">
+                  ${isAdmin && isAdminLoggedIn && html`
+                    <button
+                      type="button"
+                      onClick=${handleAdminLogout}
+                      title="Logout Admin"
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
+                    >
+                      <${Icon} name="LogOut" size=${15} />
+                    </button>
+                  `}
+                  <button
+                    type="button"
+                    onClick=${() => setPage(isAdmin ? 'customer' : 'admin')}
+                    title=${state.profile.title || 'Profil'}
+                    className="w-9 h-9 rounded-full bg-gradient-to-br from-[#e7d8f0] to-[#f3d6b8] text-[#2e2938] font-display font-bold text-xs flex items-center justify-center border-2 border-white/20 shadow"
+                  >
+                    ${(state.profile.title || 'CC').slice(0, 2).toUpperCase()}
+                  </button>
+                </div>
+              </aside>
+
+              <!-- Right Main Dashboard Body -->
+              <div className="flex-1 min-w-0 flex flex-col gap-6">
+                <!-- Top Header Bar -->
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                  <!-- Pill Switcher: Customer | Admin (like Creator | Collector) -->
+                  <div className="inline-flex items-center rounded-full bg-[#3c3648] p-1 border border-white/5">
+                    <button
+                      type="button"
+                      onClick=${() => setPage('customer')}
+                      className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                        !isAdmin
+                          ? 'bg-white text-[#2e2938] shadow'
+                          : 'text-[#bfb8cd] hover:text-white'
+                      }`}
+                    >
+                      Customer
+                    </button>
+                    <button
+                      type="button"
+                      onClick=${() => setPage('admin')}
+                      className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
+                        isAdmin
+                          ? 'bg-white text-[#2e2938] shadow'
+                          : 'text-[#bfb8cd] hover:text-white'
+                      }`}
+                    >
+                      <${Icon} name=${isAdminLoggedIn ? 'SlidersHorizontal' : 'Lock'} size=${12} />
+                      Admin
+                    </button>
+                  </div>
+
+                  <!-- Search & Primary Action Pill -->
+                  <div className="flex items-center gap-2.5 flex-1 sm:flex-initial justify-end">
+                    <div className="relative flex-1 sm:w-56 md:w-64">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9b93aa]">
+                        <${Icon} name="Search" size=${15} />
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="Cari link atau gambar..."
+                        value=${searchQuery}
+                        onInput=${(e) => setSearchQuery(e.target.value)}
+                        className="w-full rounded-full bg-[#3c3648] border border-white/5 focus:border-white/25 focus:outline-none pl-9 pr-4 py-2 text-xs text-white placeholder-[#9b93aa]"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick=${() => setPage('admin')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] text-xs font-bold shadow transition shrink-0"
+                    >
+                      <${Icon} name="Plus" size=${14} />
+                      <span>${isAdmin ? 'Admin' : 'Tambah'}</span>
+                    </button>
+                  </div>
+                </header>
+
+                <!-- VIEW 1: CUSTOMER SHOWCASE (Default Initial View) -->
+                ${!isAdmin
+                  ? html`
+                      <div className="grid lg:grid-cols-12 gap-6 items-stretch">
+                        <!-- Left Column: Fanned Showcase Cards + History-style Links Table -->
+                        <div className="lg:col-span-7 flex flex-col gap-6 min-w-0">
+                          <!-- Recent Showcase Cards (Fanned / Floating Cards) -->
+                          <section className="space-y-4">
+                            <div className="flex items-center justify-between">
+                              <h2 className="font-display text-lg font-bold text-white tracking-tight">
+                                Showcase Terbaru
+                              </h2>
+                              <span className="text-[11px] text-[#aba3bb]">
+                                ${visibleItems.length} item aktif
+                              </span>
+                            </div>
+
+                            ${showcaseCards.length === 0
+                              ? html`
+                                  <div className="glass-panel rounded-3xl p-7 text-center space-y-3">
+                                    <${motion.div}
+                                      animate=${{ y: [0, -6, 0] }}
+                                      transition=${{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
+                                      className="w-12 h-12 rounded-2xl bg-white/10 mx-auto flex items-center justify-center text-white"
+                                    >
+                                      <${Icon} name="Sparkles" size=${22} />
+                                    <//>
+                                    <p className="text-xs sm:text-sm text-[#cfc8dc]">
+                                      Belum ada link atau gambar. Klik tombol <strong className="text-white">+ Tambah</strong> untuk masuk sebagai Admin.
+                                    </p>
+                                  </div>
+                                `
+                              : html`
+                                  <div className="relative py-2">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2 items-center">
+                                      ${showcaseCards.map((item, idx) => {
+                                        const rotations = [-4, 1, 5, -2];
+                                        const yOffsets = [0, 8, -4, 6];
+                                        const tint = CARD_TINTS[idx % CARD_TINTS.length];
+                                        const isSelected = spotlightItem && spotlightItem.id === item.id;
+                                        return html`
+                                          <${motion.button}
+                                            key=${item.id}
+                                            type="button"
+                                            onClick=${() => setSelectedSpotlightId(item.id)}
+                                            initial=${{ opacity: 0, y: 20, rotate: rotations[idx % 4] }}
+                                            animate=${{
+                                              opacity: 1,
+                                              y: [yOffsets[idx % 4], yOffsets[idx % 4] - 7, yOffsets[idx % 4]],
+                                              rotate: rotations[idx % 4]
+                                            }}
+                                            transition=${{
+                                              opacity: { ...preset.transition, delay: idx * 0.06 },
+                                              y: { duration: 3.6 + idx * 0.5, repeat: Infinity, ease: 'easeInOut' }
+                                            }}
+                                            whileHover=${{ y: -12, rotate: 0, scale: 1.06, zIndex: 20 }}
+                                            whileTap=${{ scale: 0.97 }}
+                                            className=${`relative text-left rounded-2xl bg-gradient-to-b ${tint} p-2.5 text-[#2e2938] shadow-xl border-2 transition-colors ${
+                                              isSelected ? 'border-white ring-2 ring-purple-300/60' : 'border-white/70'
+                                            }`}
+                                          >
+                                            <div className="flex items-center justify-between gap-1 mb-2">
+                                              <span className="text-[10px] font-bold truncate">
+                                                ${state.profile.title || (item.type === 'image' ? 'Galeri' : 'Link')}
+                                              </span>
+                                              <span className="w-5 h-5 rounded-full bg-[#2e2938] text-white flex items-center justify-center shrink-0">
+                                                <${Icon} name=${item.type === 'image' ? 'Image' : 'Link2'} size=${10} />
+                                              </span>
+                                            </div>
+                                            <div className="aspect-square rounded-xl overflow-hidden bg-black/5 flex items-center justify-center mb-2">
+                                              ${item.type === 'image' && item.src
+                                                ? html`<img src=${item.src} alt=${item.caption || 'Gambar'} className="w-full h-full object-cover" />`
+                                                : html`<${Icon} name="ArrowUpRight" size=${24} className="text-[#5c536d]" />`}
+                                            </div>
+                                            <div className="flex items-center justify-between gap-1">
+                                              <span className="text-[10px] font-semibold truncate bg-[#b89778]/25 text-[#5b4430] px-2 py-0.5 rounded-full">
+                                                ${item.type === 'link' ? item.title : (item.caption || 'Gambar')}
+                                              </span>
+                                            </div>
+                                          <//>
+                                        `;
+                                      })}
+                                    </div>
+                                  </div>
+                                `}
+                          </section>
+
+                          <!-- Bottom Glass Card: Links & Media Directory (like History table) -->
+                          <section className="space-y-3 flex-1 flex flex-col">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <h2 className="font-display text-lg font-bold text-white tracking-tight">
+                                Daftar Link & Media
+                              </h2>
+                              <div className="flex items-center gap-3 text-xs">
+                                ${[
+                                  { id: 'all', label: 'Semua' },
+                                  { id: 'link', label: 'Link' },
+                                  { id: 'image', label: 'Gambar' }
+                                ].map((tab) => html`
+                                  <button
+                                    key=${tab.id}
+                                    type="button"
+                                    onClick=${() => setCustomerFilter(tab.id)}
+                                    className=${`transition ${
+                                      customerFilter === tab.id
+                                        ? 'text-white font-semibold'
+                                        : 'text-[#8e859e] hover:text-white'
+                                    }`}
+                                  >
+                                    ${tab.label}
+                                  </button>
+                                `)}
+                              </div>
+                            </div>
+
+                            <div className="glass-panel rounded-3xl p-4 sm:p-5 flex-1">
+                              ${filteredCustomerItems.length === 0
+                                ? html`
+                                    <div className="py-8 text-center text-xs text-[#aba3bb]">
+                                      ${visibleItems.length === 0
+                                        ? 'Belum ada item yang ditampilkan.'
+                                        : 'Tidak ada hasil yang cocok dengan pencarian.'}
+                                    </div>
+                                  `
+                                : html`
+                                    <div className="space-y-1">
+                                      <div className="grid grid-cols-12 text-[11px] text-[#9b93aa] px-2 pb-2 border-b border-white/5">
+                                        <span className="col-span-6">Judul / Konten</span>
+                                        <span className="col-span-3">Tipe</span>
+                                        <span className="col-span-3 text-right">Aksi</span>
+                                      </div>
+
+                                      <div className="divide-y divide-white/5 max-h-64 overflow-y-auto custom-scroll pr-1">
+                                        <${AnimatePresence}>
+                                          ${filteredCustomerItems.map((item, idx) => html`
+                                            <${motion.div}
+                                              key=${item.id}
+                                              initial=${{ opacity: 0, y: 10 }}
+                                              animate=${{ opacity: 1, y: 0 }}
+                                              exit=${{ opacity: 0 }}
+                                              transition=${{ ...preset.transition, delay: idx * 0.03 }}
+                                              onClick=${() => setSelectedSpotlightId(item.id)}
+                                              className="grid grid-cols-12 items-center gap-2 py-2.5 px-2 rounded-xl hover:bg-white/5 cursor-pointer transition"
+                                            >
+                                              <div className="col-span-6 flex items-center gap-2.5 min-w-0">
+                                                ${item.type === 'image' && item.src
+                                                  ? html`<img src=${item.src} alt="" className="w-7 h-7 rounded-full object-cover border border-white/20 shrink-0" />`
+                                                  : html`
+                                                      <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0">
+                                                        <${Icon} name=${item.type === 'image' ? 'Image' : 'Link2'} size=${13} />
+                                                      </span>
+                                                    `}
+                                                <span className="text-xs font-medium text-white truncate">
+                                                  ${item.type === 'link' ? item.title : (item.caption || 'Gambar Galeri')}
+                                                </span>
+                                              </div>
+
+                                              <div className="col-span-3 text-[11px] text-[#bfb8cd]">
+                                                ${item.type === 'link' ? 'Tautan' : 'Gambar'}
+                                              </div>
+
+                                              <div className="col-span-3 flex justify-end">
+                                                ${item.url
+                                                  ? html`
+                                                      <a
+                                                        href=${item.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onClick=${(e) => e.stopPropagation()}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white text-white hover:text-[#2e2938] text-[11px] font-medium transition"
+                                                      >
+                                                        Buka
+                                                        <${Icon} name="ArrowUpRight" size=${11} />
+                                                      </a>
+                                                    `
+                                                  : html`
+                                                      <button
+                                                        type="button"
+                                                        onClick=${(e) => {
+                                                          e.stopPropagation();
+                                                          setLightboxItem(item);
+                                                        }}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white text-white hover:text-[#2e2938] text-[11px] font-medium transition"
+                                                      >
+                                                        Lihat
+                                                      </button>
+                                                    `}
+                                              </div>
+                                            <//>
+                                          `)}
+                                        <//>
+                                      </div>
+                                    </div>
+                                  `}
+                            </div>
+                          </section>
+                        </div>
+
+                        <!-- Right Column: Featured Floating Spotlight Card (like Adventure Robot #141) -->
+                        <div className="lg:col-span-5 flex">
+                          <${motion.div}
+                            key=${spotlightItem ? spotlightItem.id : 'empty'}
+                            initial=${{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate=${{ opacity: 1, scale: 1, y: 0 }}
+                            transition=${preset.transition}
+                            className="spotlight-card w-full rounded-[28px] p-5 sm:p-6 text-[#2e2938] flex flex-col justify-between relative overflow-hidden min-h-[420px] shadow-2xl"
+                          >
+                            <!-- Floating Bokeh Dots -->
+                            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                              <${motion.span}
+                                animate=${{ y: [0, -14, 0], opacity: [0.4, 0.8, 0.4] }}
+                                transition=${{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+                                className="absolute top-20 left-10 w-3 h-3 rounded-full bg-white/70"
+                              />
+                              <${motion.span}
+                                animate=${{ y: [0, 16, 0], opacity: [0.3, 0.7, 0.3] }}
+                                transition=${{ duration: 5.2, repeat: Infinity, ease: 'easeInOut', delay: 0.7 }}
+                                className="absolute top-36 right-12 w-2.5 h-2.5 rounded-full bg-white/80"
+                              />
+                            </div>
+
+                            <!-- Card Top Profile & Action Circles -->
+                            <div className="relative z-10 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-10 h-10 rounded-full bg-[#2e2938] text-white font-display font-bold text-xs flex items-center justify-center shrink-0 shadow">
+                                  ${(state.profile.title || 'CC').slice(0, 2).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1">
+                                    <span className="font-display text-sm font-bold text-[#2e2938] truncate">
+                                      ${state.profile.title || 'Creator Page'}
+                                    </span>
+                                    <${Icon} name="BadgeCheck" size=${14} className="text-[#2e2938] shrink-0" />
+                                  </div>
+                                  <p className="text-[11px] text-[#6d647d] truncate">
+                                    ${state.profile.bio || '@showcase_links'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick=${copyShareLink}
+                                  title="Bagikan Halaman"
+                                  className="w-9 h-9 rounded-full bg-white/75 hover:bg-white text-[#2e2938] flex items-center justify-center shadow-sm transition"
+                                >
+                                  <${Icon} name="Share2" size=${15} />
+                                </button>
+                                ${spotlightItem && spotlightItem.type === 'image' && spotlightItem.src && html`
+                                  <button
+                                    type="button"
+                                    onClick=${() => setLightboxItem(spotlightItem)}
+                                    title="Perbesar Gambar"
+                                    className="w-9 h-9 rounded-full bg-[#7c748c]/70 hover:bg-[#2e2938] text-white flex items-center justify-center shadow-sm transition"
+                                  >
+                                    <${Icon} name="Maximize2" size=${14} />
+                                  </button>
+                                `}
+                              </div>
+                            </div>
+
+                            <!-- Center Floating Hero Visual -->
+                            <div className="relative z-10 my-5 flex-1 flex items-center justify-center">
+                              ${spotlightItem
+                                ? spotlightItem.type === 'image' && spotlightItem.src
+                                  ? html`
+                                      <${motion.div}
+                                        animate=${{ y: [0, -10, 0] }}
+                                        transition=${{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
+                                        onClick=${() => setLightboxItem(spotlightItem)}
+                                        className="cursor-zoom-in w-full max-h-60 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80 bg-white/50"
+                                      >
+                                        <img
+                                          src=${spotlightItem.src}
+                                          alt=${spotlightItem.caption || 'Featured'}
+                                          className="w-full h-56 object-cover"
+                                        />
+                                      <//>
+                                    `
+                                  : html`
+                                      <${motion.div}
+                                        animate=${{ y: [0, -10, 0], rotate: [0, 2, -2, 0] }}
+                                        transition=${{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+                                        className="w-36 h-36 rounded-3xl bg-white/80 border-2 border-white shadow-xl flex flex-col items-center justify-center gap-2 text-[#2e2938]"
+                                      >
+                                        <${Icon} name="Globe" size=${44} />
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#7a708a]">
+                                          Featured Link
+                                        </span>
+                                      <//>
+                                    `
+                                : html`
+                                    <${motion.div}
+                                      animate=${{ y: [0, -9, 0] }}
+                                      transition=${{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                                      className="w-36 h-36 rounded-3xl bg-white/70 border-2 border-white shadow-lg flex flex-col items-center justify-center gap-2 text-[#5c536d]"
+                                    >
+                                      <${Icon} name="Layers" size=${40} />
+                                      <span className="text-[11px] font-semibold">Kosong</span>
+                                    <//>
+                                  `}
+                            </div>
+
+                            <!-- Card Bottom Title + Caramel Pill Buttons -->
+                            <div className="relative z-10 space-y-3">
+                              <div>
+                                <h3 className="font-display text-xl font-extrabold text-[#2e2938] leading-tight truncate">
+                                  ${spotlightItem
+                                    ? (spotlightItem.type === 'link' ? spotlightItem.title : (spotlightItem.caption || 'Galeri Pilihan'))
+                                    : (state.profile.title || 'Selamat Datang')}
+                                </h3>
+                                <p className="font-display text-sm font-bold text-[#8e849e] truncate">
+                                  ${spotlightItem
+                                    ? (spotlightItem.url || '#showcase')
+                                    : 'Tambahkan link & gambar melalui Admin'}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <div className="px-3.5 py-2 rounded-full bg-[#b9956b] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                  <${Icon} name="Image" size=${13} />
+                                  <span>${visibleItems.length}</span>
+                                </div>
+
+                                ${spotlightItem && spotlightItem.url
+                                  ? html`
+                                      <a
+                                        href=${spotlightItem.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex-1 px-4 py-2 rounded-full bg-[#92683b] hover:bg-[#7b552e] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                                      >
+                                        <span>Buka Tautan</span>
+                                        <${Icon} name="ArrowUpRight" size=${14} />
+                                      </a>
+                                    `
+                                  : html`
+                                      <button
+                                        type="button"
+                                        onClick=${() => spotlightItem ? setLightboxItem(spotlightItem) : setPage('admin')}
+                                        className="flex-1 px-4 py-2 rounded-full bg-[#92683b] hover:bg-[#7b552e] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                                      >
+                                        <span>${spotlightItem ? 'Lihat Gambar' : 'Buka Admin'}</span>
+                                        <${Icon} name="ArrowUpRight" size=${14} />
+                                      </button>
+                                    `}
+
+                                <button
+                                  type="button"
+                                  onClick=${copyShareLink}
+                                  title="Salin Link"
+                                  className="w-9 h-9 rounded-full bg-white text-[#2e2938] flex items-center justify-center shadow-sm hover:scale-105 transition shrink-0"
+                                >
+                                  <${Icon} name="Bookmark" size=${14} />
+                                </button>
+                              </div>
+                            </div>
+                          <//>
+                        </div>
+                      </div>
+                    `
+                  : !isAdminLoggedIn
+                    ? html`
+                        <!-- VIEW 2A: ADMIN LOGIN GATE -->
+                        <div className="py-10 flex items-center justify-center">
+                          <${motion.div}
+                            key=${loginShakeKey}
+                            initial=${{ opacity: 0, y: 18, scale: 0.97 }}
+                            animate=${loginError ? { opacity: 1, y: 0, scale: 1, x: [0, -8, 8, -5, 5, 0] } : { opacity: 1, y: 0, scale: 1 }}
+                            transition=${{ duration: 0.35 }}
+                            className="w-full max-w-sm glass-panel rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-11 h-11 rounded-2xl bg-white text-[#2e2938] flex items-center justify-center shadow">
+                                <${Icon} name="ShieldCheck" size=${22} />
+                              </div>
+                              <div>
+                                <h1 className="font-display text-lg font-bold text-white">Login Admin</h1>
+                                <p className="text-xs text-[#bfb8cd]">Masuk untuk kelola link & gambar</p>
+                              </div>
+                            </div>
+
+                            <form onSubmit=${handleAdminLogin} className="space-y-3.5">
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-[#cfc8dc]">Admin ID</label>
+                                <input
+                                  type="text"
+                                  placeholder="Admin"
+                                  value=${loginId}
+                                  onInput=${(e) => {
+                                    setLoginId(e.target.value);
+                                    if (loginError) setLoginError('');
+                                  }}
+                                  className="w-full rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/40 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                />
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-[#cfc8dc]">Password</label>
+                                <div className="relative">
+                                  <input
+                                    type=${showPass ? 'text' : 'password'}
+                                    placeholder="Masukkan password"
+                                    value=${loginPass}
+                                    onInput=${(e) => {
+                                      setLoginPass(e.target.value);
+                                      if (loginError) setLoginError('');
+                                    }}
+                                    className="w-full rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/40 focus:outline-none pl-4 pr-10 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick=${() => setShowPass((v) => !v)}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#9b93aa] hover:text-white"
+                                    title=${showPass ? 'Sembunyikan' : 'Lihat Password'}
+                                  >
+                                    <${Icon} name=${showPass ? 'EyeOff' : 'Eye'} size=${16} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              ${loginError && html`
+                                <p className="text-xs text-red-300 font-medium">${loginError}</p>
+                              `}
+
+                              <button
+                                type="submit"
+                                className="w-full py-2.5 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] font-bold text-sm transition flex items-center justify-center gap-2 shadow"
+                              >
+                                <${Icon} name="LogIn" size=${16} />
+                                Masuk ke Admin
+                              </button>
+                            </form>
+                          <//>
+                        </div>
+                      `
+                    : html`
+                        <!-- VIEW 2B: ADMIN STUDIO PANEL -->
+                        <div className="space-y-5">
+                          <!-- Profile & Motion Settings -->
+                          <div className="grid md:grid-cols-3 gap-4">
+                            <section className="md:col-span-2 glass-panel rounded-3xl p-5 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-semibold text-white">Identitas Halaman Customer</span>
+                                <span className="text-[11px] text-[#aba3bb]">${statusMsg}</span>
+                              </div>
+                              <div className="grid sm:grid-cols-2 gap-3">
+                                <input
+                                  type="text"
+                                  placeholder="Nama / Brand Halaman"
+                                  value=${state.profile.title}
+                                  onInput=${(e) =>
+                                    setState((prev) => ({
+                                      ...prev,
+                                      profile: { ...prev.profile, title: e.target.value }
+                                    }))}
+                                  className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                />
+                                <input
+                                  type="text"
+                                  placeholder="Bio / Handle (mis. @nama_anda)"
+                                  value=${state.profile.bio}
+                                  onInput=${(e) =>
+                                    setState((prev) => ({
+                                      ...prev,
+                                      profile: { ...prev.profile, bio: e.target.value }
+                                    }))}
+                                  className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                />
+                              </div>
+                            </section>
+
+                            <section className="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-3">
+                              <span className="text-xs font-semibold text-white">Framer Motion Preset</span>
+                              <div className="grid grid-cols-3 gap-1.5">
+                                ${Object.entries(MOTION_PRESETS).map(([key, val]) => html`
+                                  <button
+                                    key=${key}
+                                    type="button"
+                                    onClick=${() => setState((prev) => ({ ...prev, motionPreset: key }))}
+                                    className=${`py-2 rounded-xl text-xs font-semibold transition ${
+                                      state.motionPreset === key
+                                        ? 'bg-white text-[#2e2938] shadow'
+                                        : 'bg-[#25202e] text-[#bfb8cd] hover:text-white'
+                                    }`}
+                                  >
+                                    ${val.label}
+                                  </button>
+                                `)}
+                              </div>
+                            </section>
+                          </div>
+
+                          <!-- Input Console: Link & Image -->
+                          <section className="glass-panel rounded-3xl overflow-hidden">
+                            <div className="flex border-b border-white/10 bg-[#25202e]/60 p-1.5 gap-1.5">
+                              <button
+                                type="button"
+                                onClick=${() => setActiveTab('link')}
+                                className=${`flex-1 py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
+                                  activeTab === 'link'
+                                    ? 'bg-white text-[#2e2938]'
+                                    : 'text-[#bfb8cd] hover:text-white'
+                                }`}
+                              >
+                                <${Icon} name="Link" size=${15} />
+                                Input Link
+                              </button>
+                              <button
+                                type="button"
+                                onClick=${() => setActiveTab('image')}
+                                className=${`flex-1 py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
+                                  activeTab === 'image'
+                                    ? 'bg-white text-[#2e2938]'
+                                    : 'text-[#bfb8cd] hover:text-white'
+                                }`}
+                              >
+                                <${Icon} name="ImagePlus" size=${15} />
+                                Upload Gambar
+                              </button>
+                            </div>
+
+                            <div className="p-5">
+                              ${activeTab === 'link'
+                                ? html`
+                                    <form onSubmit=${handleAddLink} className="space-y-3">
+                                      <div className="grid sm:grid-cols-2 gap-3">
+                                        <input
+                                          type="text"
+                                          placeholder="Judul Tombol (mis. Katalog Produk)"
+                                          value=${linkTitle}
+                                          onInput=${(e) => setLinkTitle(e.target.value)}
+                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                        />
+                                        <input
+                                          type="text"
+                                          placeholder="https://tujuan-anda.com"
+                                          value=${linkUrl}
+                                          onInput=${(e) => setLinkUrl(e.target.value)}
+                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                        />
+                                      </div>
+                                      <div className="flex justify-end">
+                                        <button
+                                          type="submit"
+                                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] text-xs sm:text-sm font-bold transition shadow"
+                                        >
+                                          <${Icon} name="Plus" size=${16} />
+                                          Tambahkan Link
+                                        </button>
+                                      </div>
+                                    </form>
+                                  `
+                                : html`
+                                    <div className="space-y-4">
+                                      <div
+                                        onDragOver=${(e) => {
+                                          e.preventDefault();
+                                          setIsDragging(true);
+                                        }}
+                                        onDragLeave=${() => setIsDragging(false)}
+                                        onDrop=${(e) => {
+                                          e.preventDefault();
+                                          setIsDragging(false);
+                                          handleImageFiles(e.dataTransfer.files);
+                                        }}
+                                        onClick=${() => fileInputRef.current && fileInputRef.current.click()}
+                                        className=${`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                                          isDragging
+                                            ? 'border-white bg-white/10'
+                                            : 'border-white/20 hover:border-white/45 bg-[#25202e]/60'
+                                        }`}
+                                      >
+                                        <input
+                                          ref=${fileInputRef}
+                                          type="file"
+                                          accept="image/*"
+                                          className="hidden"
+                                          onChange=${(e) => handleImageFiles(e.target.files)}
+                                        />
+                                        <div className="flex flex-col items-center gap-2 text-[#bfb8cd]">
+                                          <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white">
+                                            <${Icon} name="Upload" size=${18} />
+                                          </div>
+                                          <p className="text-xs sm:text-sm font-semibold text-white">
+                                            Klik atau seret gambar ke sini
+                                          </p>
+                                          <p className="text-[11px] text-[#9b93aa]">
+                                            Otomatis dikompres & langsung tampil di halaman Customer
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      <div className="grid sm:grid-cols-2 gap-3">
+                                        <input
+                                          type="text"
+                                          placeholder="Judul / Caption gambar (opsional)"
+                                          value=${imageCaption}
+                                          onInput=${(e) => setImageCaption(e.target.value)}
+                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                        />
+                                        <input
+                                          type="text"
+                                          placeholder="Link tujuan saat gambar diklik (opsional)"
+                                          value=${imageLinkUrl}
+                                          onInput=${(e) => setImageLinkUrl(e.target.value)}
+                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-[#7c748c]"
+                                        />
+                                      </div>
+
+                                      <form onSubmit=${handleAddExternalImage} className="pt-3 border-t border-white/10 flex flex-col sm:flex-row gap-2">
+                                        <input
+                                          type="text"
+                                          placeholder="Atau tempel URL gambar langsung (https://...)"
+                                          value=${imageExternalUrl}
+                                          onInput=${(e) => setImageExternalUrl(e.target.value)}
+                                          className="rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-4 py-2 text-xs sm:text-sm text-white placeholder-[#7c748c] flex-1"
+                                        />
+                                        <button
+                                          type="submit"
+                                          className="px-4 py-2 rounded-full bg-white/15 hover:bg-white text-white hover:text-[#2e2938] text-xs font-bold shrink-0 transition"
+                                        >
+                                          Pakai URL Gambar
+                                        </button>
+                                      </form>
+                                    </div>
+                                  `}
+                            </div>
+                          </section>
+
+                          <!-- Admin Item Manager -->
+                          <section className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-white">
+                                Konten Aktif (${state.items.length})
+                              </span>
+                              <div className="flex items-center gap-3 text-xs">
+                                <button type="button" onClick=${exportJson} className="text-[#bfb8cd] hover:text-white transition">
+                                  Ekspor JSON
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick=${() => importInputRef.current && importInputRef.current.click()}
+                                  className="text-[#bfb8cd] hover:text-white transition"
+                                >
+                                  Impor JSON
+                                </button>
+                                <input
+                                  ref=${importInputRef}
+                                  type="file"
+                                  accept="application/json"
+                                  className="hidden"
+                                  onChange=${importJson}
+                                />
+                                ${state.items.length > 0 && (
+                                  confirmClear
+                                    ? html`
+                                        <span className="inline-flex items-center gap-2">
+                                          <button type="button" onClick=${clearAll} className="text-red-300 font-semibold hover:underline">
+                                            Ya, Hapus Semua
+                                          </button>
+                                          <button type="button" onClick=${() => setConfirmClear(false)} className="text-[#9b93aa] hover:text-white">
+                                            Batal
+                                          </button>
+                                        </span>
+                                      `
+                                    : html`
+                                        <button type="button" onClick=${() => setConfirmClear(true)} className="text-[#9b93aa] hover:text-red-300 transition">
+                                          Kosongkan
+                                        </button>
+                                      `
+                                )}
+                              </div>
+                            </div>
+
+                            ${state.items.length === 0
+                              ? html`
+                                  <div className="glass-panel rounded-3xl p-8 text-center text-[#aba3bb] text-sm">
+                                    Belum ada konten. Tambahkan Link atau Upload Gambar di atas.
+                                  </div>
+                                `
+                              : html`
+                                  <div className="space-y-2.5">
+                                    <${AnimatePresence} initial=${false}>
+                                      ${state.items.map((item, idx) => html`
+                                        <${motion.div}
+                                          key=${item.id}
+                                          layout
+                                          initial=${{ opacity: 0, y: 12, scale: 0.98 }}
+                                          animate=${{ opacity: item.visible === false ? 0.45 : 1, y: 0, scale: 1 }}
+                                          exit=${{ opacity: 0, scale: 0.94, y: -8 }}
+                                          transition=${preset.transition}
+                                          className="glass-panel rounded-2xl p-3.5"
+                                        >
+                                          ${editingId === item.id
+                                            ? html`
+                                                <div className="space-y-2.5">
+                                                  ${item.type === 'link'
+                                                    ? html`
+                                                        <div className="grid sm:grid-cols-2 gap-2">
+                                                          <input
+                                                            type="text"
+                                                            value=${editDraft.title || ''}
+                                                            onInput=${(e) => setEditDraft({ ...editDraft, title: e.target.value })}
+                                                            placeholder="Judul Link"
+                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
+                                                          />
+                                                          <input
+                                                            type="text"
+                                                            value=${editDraft.url || ''}
+                                                            onInput=${(e) => setEditDraft({ ...editDraft, url: e.target.value })}
+                                                            placeholder="URL"
+                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
+                                                          />
+                                                        </div>
+                                                      `
+                                                    : html`
+                                                        <div className="grid sm:grid-cols-2 gap-2">
+                                                          <input
+                                                            type="text"
+                                                            value=${editDraft.caption || ''}
+                                                            onInput=${(e) => setEditDraft({ ...editDraft, caption: e.target.value })}
+                                                            placeholder="Keterangan gambar"
+                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
+                                                          />
+                                                          <input
+                                                            type="text"
+                                                            value=${editDraft.url || ''}
+                                                            onInput=${(e) => setEditDraft({ ...editDraft, url: e.target.value })}
+                                                            placeholder="Link tujuan (opsional)"
+                                                            className="rounded-xl bg-[#25202e] border border-white/15 px-3 py-2 text-sm text-white"
+                                                          />
+                                                        </div>
+                                                      `}
+                                                  <div className="flex justify-end gap-2">
+                                                    <button type="button" onClick=${() => setEditingId(null)} className="px-3 py-1.5 text-xs rounded-full border border-white/15 text-[#bfb8cd]">
+                                                      Batal
+                                                    </button>
+                                                    <button type="button" onClick=${saveEdit} className="px-4 py-1.5 text-xs rounded-full bg-white text-[#2e2938] font-bold">
+                                                      Simpan
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              `
+                                            : html`
+                                                <div className="flex items-center gap-3">
+                                                  ${item.type === 'image'
+                                                    ? html`
+                                                        <div className="w-12 h-12 rounded-xl bg-[#25202e] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                                                          ${item.src
+                                                            ? html`<img src=${item.src} alt=${item.caption || 'Gambar'} className="w-full h-full object-cover" />`
+                                                            : html`<${Icon} name="ImageOff" size=${16} className="text-[#9b93aa]" />`}
+                                                        </div>
+                                                      `
+                                                    : html`
+                                                        <div className="w-10 h-10 rounded-xl bg-[#25202e] border border-white/10 shrink-0 flex items-center justify-center text-white">
+                                                          <${Icon} name="Link2" size=${16} />
+                                                        </div>
+                                                      `}
+
+                                                  <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-semibold text-white truncate">
+                                                      ${item.type === 'link' ? item.title : (item.caption || 'Gambar Tanpa Caption')}
+                                                    </p>
+                                                    <p className="text-xs text-[#9b93aa] truncate">
+                                                      ${item.url || (item.type === 'image' ? 'Kartu Galeri' : '')}
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-1 shrink-0">
+                                                    <button
+                                                      type="button"
+                                                      onClick=${() => moveItem(idx, -1)}
+                                                      disabled=${idx === 0}
+                                                      title="Naikkan"
+                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10 disabled:opacity-25"
+                                                    >
+                                                      <${Icon} name="ArrowUp" size=${14} />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick=${() => moveItem(idx, 1)}
+                                                      disabled=${idx === state.items.length - 1}
+                                                      title="Turunkan"
+                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10 disabled:opacity-25"
+                                                    >
+                                                      <${Icon} name="ArrowDown" size=${14} />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick=${() => toggleVisibility(item.id)}
+                                                      title=${item.visible === false ? 'Tampilkan' : 'Sembunyikan'}
+                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10"
+                                                    >
+                                                      <${Icon} name=${item.visible === false ? 'EyeOff' : 'Eye'} size=${14} />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick=${() => startEdit(item)}
+                                                      title="Edit"
+                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-white hover:bg-white/10"
+                                                    >
+                                                      <${Icon} name="Pencil" size=${14} />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick=${() => deleteItem(item.id)}
+                                                      title="Hapus"
+                                                      className="p-1.5 rounded-lg text-[#bfb8cd] hover:text-red-300 hover:bg-white/10"
+                                                    >
+                                                      <${Icon} name="Trash2" size=${14} />
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              `}
+                                        <//>
+                                      `)}
+                                    <//>
+                                  </div>
+                                `}
+                          </section>
+                        </div>
+                      `}
+              </div>
+            </div>
+
+            <!-- Lightbox Modal for Images -->
+            <${AnimatePresence}>
+              ${lightboxItem && html`
+                <${motion.div}
+                  initial=${{ opacity: 0 }}
+                  animate=${{ opacity: 1 }}
+                  exit=${{ opacity: 0 }}
+                  onClick=${() => setLightboxItem(null)}
+                  className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                  <${motion.div}
+                    initial=${{ scale: 0.9, opacity: 0 }}
+                    animate=${{ scale: 1, opacity: 1 }}
+                    exit=${{ scale: 0.9, opacity: 0 }}
+                    transition=${preset.transition}
+                    onClick=${(e) => e.stopPropagation()}
+                    className="max-w-xl w-full rounded-3xl bg-[#2e2938] border border-white/15 overflow-hidden shadow-2xl"
+                  >
+                    <img src=${lightboxItem.src} alt=${lightboxItem.caption || 'Gambar'} className="w-full max-h-[75vh] object-contain bg-black/40" />
+                    <div className="px-5 py-3.5 flex items-center justify-between border-t border-white/10">
+                      <span className="text-sm font-semibold text-white">${lightboxItem.caption || 'Pratinjau Gambar'}</span>
+                      <button
+                        type="button"
+                        onClick=${() => setLightboxItem(null)}
+                        className="px-4 py-1.5 rounded-full bg-white text-[#2e2938] text-xs font-bold"
+                      >
+                        Tutup
+                      </button>
+                    </div>
+                  <//>
+                <//>
+              `}
+            <//>
+          </div>
+        `;
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(html`<${App} />`);
+    })();
+  </script>
+</body>
+</html>
