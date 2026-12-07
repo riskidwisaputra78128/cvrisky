@@ -61,6 +61,11 @@
       const STORAGE_KEY = 'linktree_blank_canvas_v1';
       const SB_CONFIG_KEY = 'linktree_supabase_cfg_v1';
       const AUTH_KEY = 'linktree_admin_auth_v1';
+      const DEFAULT_SB_CONFIG = {
+        url: 'https://lqrcqlqiestuusglhbif.supabase.co',
+        key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxcmNxbHFpZXN0dXVzZ2xoYmlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MDY3NjYsImV4cCI6MjExMjE4Mjc2Nn0.Nre_ekltO7zL12z8mswvn7KnMCzofcBqknFeMwUueQ0',
+        pageId: 'default'
+      };
       const ADMIN_ID = 'Admin';
       const ADMIN_PASS = 'Admin190702';
 
@@ -242,7 +247,7 @@ create policy "Public update showcase" on showcase_pages
             const saved = localStorage.getItem(SB_CONFIG_KEY);
             if (saved) return JSON.parse(saved);
           } catch (e) {}
-          return { url: '', key: '', pageId: 'default' };
+          return DEFAULT_SB_CONFIG;
         });
 
         const [sbInputUrl, setSbInputUrl] = useState(sbConfig.url || '');
@@ -408,14 +413,21 @@ create policy "Public update showcase" on showcase_pages
 
           const viewParam = page === 'admin' ? 'view=admin' : 'view=customer';
           if (supabaseClient && sbConnected) {
-            const sbB64 = encodeBase64Obj({
-              url: sbConfig.url,
-              key: sbConfig.key,
-              pageId: sbConfig.pageId || 'default'
-            });
-            try {
-              window.history.replaceState(null, '', '#' + viewParam + (sbB64 ? '&sb=' + sbB64 : ''));
-            } catch (e) {}
+            const isDefaultSb = sbConfig.url === DEFAULT_SB_CONFIG.url && sbConfig.key === DEFAULT_SB_CONFIG.key && (sbConfig.pageId || 'default') === 'default';
+            if (isDefaultSb) {
+              try {
+                window.history.replaceState(null, '', page === 'admin' ? '#view=admin' : '#view=customer');
+              } catch (e) {}
+            } else {
+              const sbB64 = encodeBase64Obj({
+                url: sbConfig.url,
+                key: sbConfig.key,
+                pageId: sbConfig.pageId || 'default'
+              });
+              try {
+                window.history.replaceState(null, '', '#' + viewParam + (sbB64 ? '&sb=' + sbB64 : ''));
+              } catch (e) {}
+            }
           } else {
             const encoded = encodeShareState(state);
             try {
@@ -655,6 +667,8 @@ create policy "Public update showcase" on showcase_pages
         function buildCustomerShareUrl() {
           const base = window.location.href.split('#')[0];
           if (sbConfig.url && sbConfig.key) {
+            const isDefaultSb = sbConfig.url === DEFAULT_SB_CONFIG.url && sbConfig.key === DEFAULT_SB_CONFIG.key && (sbConfig.pageId || 'default') === 'default';
+            if (isDefaultSb) return base;
             const sbB64 = encodeBase64Obj({
               url: sbConfig.url,
               key: sbConfig.key,
