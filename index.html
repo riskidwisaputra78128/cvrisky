@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Link & Image Showcase — Customer & Admin</title>
+  <title>Link & Image Showcase — Supabase Live</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/framer-motion@10.16.4/dist/framer-motion.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
     body {
@@ -33,9 +34,6 @@
     }
     .spotlight-card {
       background: linear-gradient(165deg, #dfd7ea 0%, #ebe3ef 45%, #f3dec8 100%);
-    }
-    .spotlight-notch {
-      clip-path: path('M 0 0 L 100 0 L 100 100 L 0 100 Z');
     }
     .custom-scroll::-webkit-scrollbar {
       width: 5px;
@@ -61,9 +59,29 @@
       const AnimatePresence = MotionLib.AnimatePresence || (({ children }) => children);
 
       const STORAGE_KEY = 'linktree_blank_canvas_v1';
+      const SB_CONFIG_KEY = 'linktree_supabase_cfg_v1';
       const AUTH_KEY = 'linktree_admin_auth_v1';
       const ADMIN_ID = 'Admin';
       const ADMIN_PASS = 'Admin190702';
+
+      const SUPABASE_SQL = `create table if not exists showcase_pages (
+  id text primary key,
+  profile jsonb not null default '{}'::jsonb,
+  motion_preset text not null default 'spring',
+  items jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table showcase_pages enable row level security;
+
+create policy "Public read showcase" on showcase_pages
+  for select using (true);
+
+create policy "Public write showcase" on showcase_pages
+  for insert with check (true);
+
+create policy "Public update showcase" on showcase_pages
+  for update using (true);`;
 
       const MOTION_PRESETS = {
         spring: {
@@ -94,60 +112,73 @@
         return 'https://' + trimmed;
       }
 
-      function encodeShareState(state) {
+      function encodeBase64Obj(obj) {
         try {
-          const sharePayload = {
-            profile: state.profile,
-            motionPreset: state.motionPreset,
-            items: state.items.map((item) => {
-              if (item.type === 'image' && item.src && item.src.startsWith('data:') && item.src.length > 18000) {
-                return { ...item, src: '', omittedLargeImage: true };
-              }
-              return item;
-            })
-          };
-          const json = JSON.stringify(sharePayload);
+          const json = JSON.stringify(obj);
           const bytes = new TextEncoder().encode(json);
           let binary = '';
           for (let i = 0; i < bytes.length; i++) {
             binary += String.fromCharCode(bytes[i]);
           }
-          const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-          if (b64.length > 32000) return null;
-          return b64;
+          return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         } catch (e) {
           return null;
         }
       }
 
-      function decodeShareState(hashStr) {
+      function decodeBase64Obj(str) {
         try {
-          if (!hashStr || !hashStr.includes('data=')) return null;
-          const match = hashStr.match(/data=([A-Za-z0-9\-_]+)/);
-          if (!match) return null;
-          let b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+          let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
           while (b64.length % 4) b64 += '=';
           const binary = atob(b64);
           const bytes = new Uint8Array(binary.length);
           for (let i = 0; i < binary.length; i++) {
             bytes[i] = binary.charCodeAt(i);
           }
-          const json = new TextDecoder().decode(bytes);
-          const parsed = JSON.parse(json);
-          if (parsed && Array.isArray(parsed.items)) {
-            return {
-              profile: parsed.profile || { title: '', bio: '' },
-              motionPreset: parsed.motionPreset || 'spring',
-              items: parsed.items
-            };
-          }
-          return null;
+          return JSON.parse(new TextDecoder().decode(bytes));
         } catch (e) {
           return null;
         }
       }
 
-      // Default initial page is ALWAYS 'customer' unless #view=admin is explicitly in the URL
+      function encodeShareState(state) {
+        const sharePayload = {
+          profile: state.profile,
+          motionPreset: state.motionPreset,
+          items: state.items.map((item) => {
+            if (item.type === 'image' && item.src && item.src.startsWith('data:') && item.src.length > 18000) {
+              return { ...item, src: '', omittedLargeImage: true };
+            }
+            return item;
+          })
+        };
+        const b64 = encodeBase64Obj(sharePayload);
+        if (!b64 || b64.length > 32000) return null;
+        return b64;
+      }
+
+      function decodeHashParams(hashStr) {
+        const res = { state: null, sb: null };
+        if (!hashStr) return res;
+        const sbMatch = hashStr.match(/sb=([A-Za-z0-9\-_]+)/);
+        if (sbMatch) {
+          const parsedSb = decodeBase64Obj(sbMatch[1]);
+          if (parsedSb && parsedSb.url && parsedSb.key) res.sb = parsedSb;
+        }
+        const dataMatch = hashStr.match(/data=([A-Za-z0-9\-_]+)/);
+        if (dataMatch) {
+          const parsed = decodeBase64Obj(dataMatch[1]);
+          if (parsed && Array.isArray(parsed.items)) {
+            res.state = {
+              profile: parsed.profile || { title: '', bio: '' },
+              motionPreset: parsed.motionPreset || 'spring',
+              items: parsed.items
+            };
+          }
+        }
+        return res;
+      }
+
       function detectInitialPage() {
         const h = window.location.hash || '';
         if (h.includes('view=admin') || h.includes('#/admin')) return 'admin';
@@ -198,9 +229,32 @@
       }
 
       function App() {
+        const hashInfo = useMemo(() => decodeHashParams(window.location.hash), []);
+
+        const [sbConfig, setSbConfig] = useState(() => {
+          if (hashInfo.sb) {
+            try {
+              localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(hashInfo.sb));
+            } catch (e) {}
+            return hashInfo.sb;
+          }
+          try {
+            const saved = localStorage.getItem(SB_CONFIG_KEY);
+            if (saved) return JSON.parse(saved);
+          } catch (e) {}
+          return { url: '', key: '', pageId: 'default' };
+        });
+
+        const [sbInputUrl, setSbInputUrl] = useState(sbConfig.url || '');
+        const [sbInputKey, setSbInputKey] = useState(sbConfig.key || '');
+        const [sbInputPageId, setSbInputPageId] = useState(sbConfig.pageId || 'default');
+        const [sbConnected, setSbConnected] = useState(false);
+        const [sbSyncState, setSbSyncState] = useState('idle'); // 'idle' | 'syncing' | 'live' | 'error'
+        const [sbError, setSbError] = useState('');
+        const [showSqlModal, setShowSqlModal] = useState(false);
+
         const [state, setState] = useState(() => {
-          const fromHash = decodeShareState(window.location.hash);
-          if (fromHash) return fromHash;
+          if (hashInfo.state) return hashInfo.state;
           try {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) {
@@ -240,7 +294,7 @@
         const [imageLinkUrl, setImageLinkUrl] = useState('');
         const [imageExternalUrl, setImageExternalUrl] = useState('');
         const [isDragging, setIsDragging] = useState(false);
-        const [statusMsg, setStatusMsg] = useState('Auto-sync aktif');
+        const [statusMsg, setStatusMsg] = useState('Mode Lokal');
         const [toast, setToast] = useState(null);
         const [editingId, setEditingId] = useState(null);
         const [editDraft, setEditDraft] = useState({});
@@ -248,40 +302,204 @@
         const [lightboxItem, setLightboxItem] = useState(null);
         const fileInputRef = useRef(null);
         const importInputRef = useRef(null);
+        const skipNextPushRef = useRef(false);
+        const pushTimerRef = useRef(null);
+
+        const supabaseClient = useMemo(() => {
+          if (!sbConfig.url || !sbConfig.key || !window.supabase || !window.supabase.createClient) {
+            return null;
+          }
+          try {
+            return window.supabase.createClient(sbConfig.url.trim(), sbConfig.key.trim());
+          } catch (e) {
+            return null;
+          }
+        }, [sbConfig.url, sbConfig.key]);
 
         function showToast(text, type = 'neutral') {
           setToast({ text, type });
           setTimeout(() => {
             setToast((prev) => (prev && prev.text === text ? null : prev));
-          }, 2600);
+          }, 2800);
         }
 
-        // Auto-save to localStorage + URL hash sync
+        // Load initial data from Supabase & subscribe to Realtime updates
+        useEffect(() => {
+          if (!supabaseClient) {
+            setSbConnected(false);
+            setSbSyncState('idle');
+            return;
+          }
+          const pageId = (sbConfig.pageId || 'default').trim() || 'default';
+          let active = true;
+
+          async function fetchInitial() {
+            setSbSyncState('syncing');
+            setSbError('');
+            try {
+              const { data, error } = await supabaseClient
+                .from('showcase_pages')
+                .select('*')
+                .eq('id', pageId)
+                .maybeSingle();
+
+              if (!active) return;
+              if (error) {
+                setSbConnected(false);
+                setSbSyncState('error');
+                setSbError(error.message || 'Gagal terhubung ke tabel showcase_pages');
+                setStatusMsg('Error Supabase');
+                return;
+              }
+
+              setSbConnected(true);
+              setSbSyncState('live');
+              setStatusMsg('Supabase Live');
+
+              if (data) {
+                skipNextPushRef.current = true;
+                setState({
+                  profile: data.profile || { title: '', bio: '' },
+                  motionPreset: data.motion_preset || 'spring',
+                  items: Array.isArray(data.items) ? data.items : []
+                });
+              }
+            } catch (err) {
+              if (!active) return;
+              setSbConnected(false);
+              setSbSyncState('error');
+              setSbError(err.message || 'Koneksi Supabase gagal');
+            }
+          }
+
+          fetchInitial();
+
+          const channel = supabaseClient
+            .channel('showcase_sync_' + pageId)
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'showcase_pages', filter: 'id=eq.' + pageId },
+              (payload) => {
+                if (payload && payload.new) {
+                  skipNextPushRef.current = true;
+                  setState({
+                    profile: payload.new.profile || { title: '', bio: '' },
+                    motionPreset: payload.new.motion_preset || 'spring',
+                    items: Array.isArray(payload.new.items) ? payload.new.items : []
+                  });
+                }
+              }
+            )
+            .subscribe();
+
+          return () => {
+            active = false;
+            try {
+              supabaseClient.removeChannel(channel);
+            } catch (e) {}
+          };
+        }, [supabaseClient, sbConfig.pageId]);
+
+        // Auto-save to localStorage + Supabase + URL hash
         useEffect(() => {
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          } catch (e) {
-            setStatusMsg('Memori lokal penuh — hapus beberapa gambar');
-            return;
-          }
-          const encoded = encodeShareState(state);
-          const viewParam = page === 'admin' ? 'view=admin&' : 'view=customer&';
-          if (encoded) {
+          } catch (e) {}
+
+          const viewParam = page === 'admin' ? 'view=admin' : 'view=customer';
+          if (supabaseClient && sbConnected) {
+            const sbB64 = encodeBase64Obj({
+              url: sbConfig.url,
+              key: sbConfig.key,
+              pageId: sbConfig.pageId || 'default'
+            });
             try {
-              window.history.replaceState(null, '', '#' + viewParam + 'data=' + encoded);
-              setStatusMsg('Auto-update & sinkron URL aktif');
-            } catch (e) {
-              setStatusMsg('Tersimpan otomatis (lokal)');
-            }
-          } else {
-            try {
-              window.history.replaceState(null, '', '#' + viewParam + 'local');
+              window.history.replaceState(null, '', '#' + viewParam + (sbB64 ? '&sb=' + sbB64 : ''));
             } catch (e) {}
-            setStatusMsg('Tersimpan lokal (gambar besar pakai Ekspor JSON)');
+          } else {
+            const encoded = encodeShareState(state);
+            try {
+              window.history.replaceState(null, '', '#' + viewParam + (encoded ? '&data=' + encoded : ''));
+            } catch (e) {}
           }
-        }, [state, page]);
+
+          if (supabaseClient && sbConnected) {
+            if (skipNextPushRef.current) {
+              skipNextPushRef.current = false;
+              return;
+            }
+            if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+            setSbSyncState('syncing');
+            setStatusMsg('Menyimpan ke Supabase...');
+            pushTimerRef.current = setTimeout(async () => {
+              const pageId = (sbConfig.pageId || 'default').trim() || 'default';
+              try {
+                const { error } = await supabaseClient
+                  .from('showcase_pages')
+                  .upsert(
+                    {
+                      id: pageId,
+                      profile: state.profile,
+                      motion_preset: state.motionPreset,
+                      items: state.items,
+                      updated_at: new Date().toISOString()
+                    },
+                    { onConflict: 'id' }
+                  );
+                if (error) {
+                  setSbSyncState('error');
+                  setSbError(error.message);
+                  setStatusMsg('Gagal simpan ke Supabase');
+                } else {
+                  setSbSyncState('live');
+                  setSbError('');
+                  setStatusMsg('Tersimpan di Supabase');
+                }
+              } catch (err) {
+                setSbSyncState('error');
+                setSbError(err.message);
+              }
+            }, 350);
+          } else {
+            setStatusMsg('Mode Lokal (Hubungkan Supabase di Admin)');
+          }
+        }, [state, page, supabaseClient, sbConnected]);
 
         const preset = MOTION_PRESETS[state.motionPreset] || MOTION_PRESETS.spring;
+
+        async function handleSaveSupabaseConfig(e) {
+          e.preventDefault();
+          const url = sbInputUrl.trim().replace(/\/+$/, '');
+          const key = sbInputKey.trim();
+          const pageId = sbInputPageId.trim() || 'default';
+          if (!url || !key) {
+            showToast('Masukkan Supabase URL dan Anon Key', 'error');
+            return;
+          }
+          const nextCfg = { url, key, pageId };
+          try {
+            localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(nextCfg));
+          } catch (err) {}
+          setSbConfig(nextCfg);
+          showToast('Menghubungkan ke Supabase...');
+        }
+
+        function handleDisconnectSupabase() {
+          try {
+            localStorage.removeItem(SB_CONFIG_KEY);
+          } catch (e) {}
+          setSbConfig({ url: '', key: '', pageId: 'default' });
+          setSbInputUrl('');
+          setSbInputKey('');
+          setSbConnected(false);
+          setSbSyncState('idle');
+          setSbError('');
+          showToast('Koneksi Supabase diputus');
+        }
+
+        function handleCopySql() {
+          copyTextToClipboard(SUPABASE_SQL, 'SQL Setup disalin! Tempel di Supabase SQL Editor');
+        }
 
         function handleAdminLogin(e) {
           e.preventDefault();
@@ -326,7 +544,7 @@
           setState((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
           setLinkTitle('');
           setLinkUrl('');
-          showToast('Link ditambahkan ke halaman Customer');
+          showToast('Link ditambahkan');
         }
 
         async function handleImageFiles(files) {
@@ -350,7 +568,7 @@
             setImageCaption('');
             setImageLinkUrl('');
             if (fileInputRef.current) fileInputRef.current.value = '';
-            showToast('Gambar diunggah & langsung tayang');
+            showToast('Gambar diunggah & tersimpan');
           } catch (err) {
             showToast(err.message || 'Gagal memproses gambar', 'error');
           }
@@ -436,24 +654,31 @@
 
         function buildCustomerShareUrl() {
           const base = window.location.href.split('#')[0];
+          if (sbConfig.url && sbConfig.key) {
+            const sbB64 = encodeBase64Obj({
+              url: sbConfig.url,
+              key: sbConfig.key,
+              pageId: sbConfig.pageId || 'default'
+            });
+            return base + '#view=customer' + (sbB64 ? '&sb=' + sbB64 : '');
+          }
           const encoded = encodeShareState(state);
           if (encoded) return base + '#view=customer&data=' + encoded;
           return base + '#view=customer';
         }
 
-        function copyShareLink() {
-          const url = buildCustomerShareUrl();
+        function copyTextToClipboard(text, successMsg) {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(
-              () => showToast('Link khusus Customer disalin!'),
-              () => fallbackCopy(url)
+            navigator.clipboard.writeText(text).then(
+              () => showToast(successMsg),
+              () => fallbackCopy(text, successMsg)
             );
           } else {
-            fallbackCopy(url);
+            fallbackCopy(text, successMsg);
           }
         }
 
-        function fallbackCopy(text) {
+        function fallbackCopy(text, successMsg) {
           const ta = document.createElement('textarea');
           ta.value = text;
           ta.style.position = 'fixed';
@@ -462,11 +687,15 @@
           ta.select();
           try {
             document.execCommand('copy');
-            showToast('Link khusus Customer disalin!');
+            showToast(successMsg);
           } catch (e) {
-            showToast('Salin URL langsung dari address bar');
+            showToast('Gagal menyalin otomatis');
           }
           document.body.removeChild(ta);
+        }
+
+        function copyShareLink() {
+          copyTextToClipboard(buildCustomerShareUrl(), 'Link khusus Customer disalin!');
         }
 
         function exportJson() {
@@ -548,7 +777,7 @@
 
         return html`
           <div className="app-shell rounded-[28px] sm:rounded-[34px] p-4 sm:p-6 md:p-7 border border-white/10 relative overflow-hidden">
-            <!-- Subtle Ambient Floating Glows inside Dark Shell -->
+            <!-- Ambient Floating Glows -->
             <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
               <${motion.div}
                 animate=${{ y: [0, -18, 0], x: [0, 14, 0] }}
@@ -582,12 +811,11 @@
               `}
             <//>
 
-            <!-- Main Layout: Left Icon Rail + Content Area -->
+            <!-- Main Layout -->
             <div className="relative z-10 flex flex-col lg:flex-row gap-5 md:gap-6">
-              <!-- Left Vertical Icon Rail (Desktop) / Top Compact Bar (Mobile) -->
+              <!-- Left Vertical Icon Rail -->
               <aside className="flex lg:flex-col items-center justify-between gap-4 lg:w-14 shrink-0">
                 <div className="flex lg:flex-col items-center gap-4 lg:gap-6">
-                  <!-- Brand Mark like 'CC' -->
                   <button
                     type="button"
                     onClick=${() => setPage('customer')}
@@ -597,7 +825,6 @@
                     CC
                   </button>
 
-                  <!-- Icon Rail Buttons -->
                   <nav className="flex lg:flex-col items-center gap-2 sm:gap-3">
                     <button
                       type="button"
@@ -667,7 +894,6 @@
                   </nav>
                 </div>
 
-                <!-- Bottom Rail Status / Logout -->
                 <div className="flex lg:flex-col items-center gap-2.5">
                   ${isAdmin && isAdminLoggedIn && html`
                     <button
@@ -690,40 +916,49 @@
                 </div>
               </aside>
 
-              <!-- Right Main Dashboard Body -->
+              <!-- Main Content -->
               <div className="flex-1 min-w-0 flex flex-col gap-6">
                 <!-- Top Header Bar -->
                 <header className="flex flex-wrap items-center justify-between gap-3">
-                  <!-- Pill Switcher: Customer | Admin (like Creator | Collector) -->
-                  <div className="inline-flex items-center rounded-full bg-[#3c3648] p-1 border border-white/5">
-                    <button
-                      type="button"
-                      onClick=${() => setPage('customer')}
-                      className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                        !isAdmin
-                          ? 'bg-white text-[#2e2938] shadow'
-                          : 'text-[#bfb8cd] hover:text-white'
-                      }`}
-                    >
-                      Customer
-                    </button>
-                    <button
-                      type="button"
-                      onClick=${() => setPage('admin')}
-                      className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
-                        isAdmin
-                          ? 'bg-white text-[#2e2938] shadow'
-                          : 'text-[#bfb8cd] hover:text-white'
-                      }`}
-                    >
-                      <${Icon} name=${isAdminLoggedIn ? 'SlidersHorizontal' : 'Lock'} size=${12} />
-                      Admin
-                    </button>
+                  <div className="flex items-center gap-3">
+                    <div className="inline-flex items-center rounded-full bg-[#3c3648] p-1 border border-white/5">
+                      <button
+                        type="button"
+                        onClick=${() => setPage('customer')}
+                        className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                          !isAdmin
+                            ? 'bg-white text-[#2e2938] shadow'
+                            : 'text-[#bfb8cd] hover:text-white'
+                        }`}
+                      >
+                        Customer
+                      </button>
+                      <button
+                        type="button"
+                        onClick=${() => setPage('admin')}
+                        className=${`px-4 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
+                          isAdmin
+                            ? 'bg-white text-[#2e2938] shadow'
+                            : 'text-[#bfb8cd] hover:text-white'
+                        }`}
+                      >
+                        <${Icon} name=${isAdminLoggedIn ? 'SlidersHorizontal' : 'Lock'} size=${12} />
+                        Admin
+                      </button>
+                    </div>
+
+                    <span className=${`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                      sbConnected
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                        : 'bg-white/5 text-[#aba3bb] border-white/10'
+                    }`}>
+                      <span className=${`w-1.5 h-1.5 rounded-full ${sbConnected ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-400'}`} />
+                      ${sbConnected ? 'Supabase Live' : 'Mode Lokal'}
+                    </span>
                   </div>
 
-                  <!-- Search & Primary Action Pill -->
                   <div className="flex items-center gap-2.5 flex-1 sm:flex-initial justify-end">
-                    <div className="relative flex-1 sm:w-56 md:w-64">
+                    <div className="relative flex-1 sm:w-52 md:w-60">
                       <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9b93aa]">
                         <${Icon} name="Search" size=${15} />
                       </span>
@@ -751,9 +986,8 @@
                 ${!isAdmin
                   ? html`
                       <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-                        <!-- Left Column: Fanned Showcase Cards + History-style Links Table -->
+                        <!-- Left Column -->
                         <div className="lg:col-span-7 flex flex-col gap-6 min-w-0">
-                          <!-- Recent Showcase Cards (Fanned / Floating Cards) -->
                           <section className="space-y-4">
                             <div className="flex items-center justify-between">
                               <h2 className="font-display text-lg font-bold text-white tracking-tight">
@@ -834,7 +1068,6 @@
                                 `}
                           </section>
 
-                          <!-- Bottom Glass Card: Links & Media Directory (like History table) -->
                           <section className="space-y-3 flex-1 flex flex-col">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h2 className="font-display text-lg font-bold text-white tracking-tight">
@@ -945,7 +1178,7 @@
                           </section>
                         </div>
 
-                        <!-- Right Column: Featured Floating Spotlight Card (like Adventure Robot #141) -->
+                        <!-- Right Column: Featured Floating Spotlight Card -->
                         <div className="lg:col-span-5 flex">
                           <${motion.div}
                             key=${spotlightItem ? spotlightItem.id : 'empty'}
@@ -954,7 +1187,6 @@
                             transition=${preset.transition}
                             className="spotlight-card w-full rounded-[28px] p-5 sm:p-6 text-[#2e2938] flex flex-col justify-between relative overflow-hidden min-h-[420px] shadow-2xl"
                           >
-                            <!-- Floating Bokeh Dots -->
                             <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
                               <${motion.span}
                                 animate=${{ y: [0, -14, 0], opacity: [0.4, 0.8, 0.4] }}
@@ -968,7 +1200,6 @@
                               />
                             </div>
 
-                            <!-- Card Top Profile & Action Circles -->
                             <div className="relative z-10 flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div className="w-10 h-10 rounded-full bg-[#2e2938] text-white font-display font-bold text-xs flex items-center justify-center shrink-0 shadow">
@@ -1009,7 +1240,6 @@
                               </div>
                             </div>
 
-                            <!-- Center Floating Hero Visual -->
                             <div className="relative z-10 my-5 flex-1 flex items-center justify-center">
                               ${spotlightItem
                                 ? spotlightItem.type === 'image' && spotlightItem.src
@@ -1051,7 +1281,6 @@
                                   `}
                             </div>
 
-                            <!-- Card Bottom Title + Caramel Pill Buttons -->
                             <div className="relative z-10 space-y-3">
                               <div>
                                 <h3 className="font-display text-xl font-extrabold text-[#2e2938] leading-tight truncate">
@@ -1126,7 +1355,7 @@
                               </div>
                               <div>
                                 <h1 className="font-display text-lg font-bold text-white">Login Admin</h1>
-                                <p className="text-xs text-[#bfb8cd]">Masuk untuk kelola link & gambar</p>
+                                <p className="text-xs text-[#bfb8cd]">Masuk untuk kelola link, gambar & Supabase</p>
                               </div>
                             </div>
 
@@ -1187,6 +1416,74 @@
                     : html`
                         <!-- VIEW 2B: ADMIN STUDIO PANEL -->
                         <div className="space-y-5">
+                          <!-- Supabase Connection Card -->
+                          <section className="glass-panel rounded-3xl p-5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className=${`w-2.5 h-2.5 rounded-full ${
+                                  sbSyncState === 'live' ? 'bg-emerald-400' : sbSyncState === 'error' ? 'bg-red-400' : 'bg-zinc-400'
+                                }`} />
+                                <span className="text-xs font-semibold text-white">
+                                  Database Supabase (${sbConnected ? 'Terhubung & Auto-Sync' : 'Belum Terhubung'})
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick=${() => setShowSqlModal(true)}
+                                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition"
+                                >
+                                  Lihat SQL Setup
+                                </button>
+                                ${sbConnected && html`
+                                  <button
+                                    type="button"
+                                    onClick=${handleDisconnectSupabase}
+                                    className="px-3 py-1 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-200 text-[11px] font-medium transition"
+                                  >
+                                    Putus
+                                  </button>
+                                `}
+                              </div>
+                            </div>
+
+                            <form onSubmit=${handleSaveSupabaseConfig} className="grid sm:grid-cols-12 gap-2.5">
+                              <input
+                                type="text"
+                                placeholder="Supabase Project URL (https://xxx.supabase.co)"
+                                value=${sbInputUrl}
+                                onInput=${(e) => setSbInputUrl(e.target.value)}
+                                className="sm:col-span-5 rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-3.5 py-2 text-xs text-white placeholder-[#7c748c]"
+                              />
+                              <input
+                                type="password"
+                                placeholder="Supabase Anon Public Key"
+                                value=${sbInputKey}
+                                onInput=${(e) => setSbInputKey(e.target.value)}
+                                className="sm:col-span-4 rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-3.5 py-2 text-xs text-white placeholder-[#7c748c]"
+                              />
+                              <input
+                                type="text"
+                                placeholder="Page ID (default)"
+                                value=${sbInputPageId}
+                                onInput=${(e) => setSbInputPageId(e.target.value)}
+                                className="sm:col-span-1 rounded-2xl bg-[#25202e] border border-white/10 focus:border-white/35 focus:outline-none px-3 py-2 text-xs text-white placeholder-[#7c748c]"
+                              />
+                              <button
+                                type="submit"
+                                className="sm:col-span-2 rounded-full bg-white hover:bg-[#f2edf8] text-[#2e2938] text-xs font-bold py-2 px-3 transition shadow"
+                              >
+                                ${sbConnected ? 'Update' : 'Hubungkan'}
+                              </button>
+                            </form>
+
+                            ${sbError && html`
+                              <p className="text-xs text-red-300">
+                                Error Supabase: ${sbError}. Pastikan Anda sudah menjalankan SQL Setup di Supabase.
+                              </p>
+                            `}
+                          </section>
+
                           <!-- Profile & Motion Settings -->
                           <div className="grid md:grid-cols-3 gap-4">
                             <section className="md:col-span-2 glass-panel rounded-3xl p-5 space-y-3">
@@ -1336,7 +1633,7 @@
                                             Klik atau seret gambar ke sini
                                           </p>
                                           <p className="text-[11px] text-[#9b93aa]">
-                                            Otomatis dikompres & langsung tampil di halaman Customer
+                                            Otomatis dikompres & langsung sinkron ke halaman Customer
                                           </p>
                                         </div>
                                       </div>
@@ -1573,6 +1870,47 @@
                       `}
               </div>
             </div>
+
+            <!-- SQL Setup Modal -->
+            <${AnimatePresence}>
+              ${showSqlModal && html`
+                <${motion.div}
+                  initial=${{ opacity: 0 }}
+                  animate=${{ opacity: 1 }}
+                  exit=${{ opacity: 0 }}
+                  onClick=${() => setShowSqlModal(false)}
+                  className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                  <${motion.div}
+                    initial=${{ scale: 0.92, opacity: 0 }}
+                    animate=${{ scale: 1, opacity: 1 }}
+                    exit=${{ scale: 0.92, opacity: 0 }}
+                    onClick=${(e) => e.stopPropagation()}
+                    className="max-w-lg w-full rounded-3xl bg-[#2e2938] border border-white/15 p-5 sm:p-6 space-y-4 shadow-2xl"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-display text-base font-bold text-white">SQL Setup Supabase</h3>
+                      <button type="button" onClick=${() => setShowSqlModal(false)} className="text-xs text-[#aba3bb] hover:text-white">
+                        Tutup
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#cfc8dc] leading-relaxed">
+                      Jalankan query berikut di <strong>Supabase Dashboard → SQL Editor</strong> untuk membuat tabel dan akses publik:
+                    </p>
+                    <pre className="rounded-2xl bg-[#1d1924] border border-white/10 p-3.5 text-[11px] text-emerald-300 overflow-x-auto custom-scroll">${SUPABASE_SQL}</pre>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick=${handleCopySql}
+                        className="px-4 py-2 rounded-full bg-white text-[#2e2938] text-xs font-bold shadow"
+                      >
+                        Salin SQL
+                      </button>
+                    </div>
+                  <//>
+                <//>
+              `}
+            <//>
 
             <!-- Lightbox Modal for Images -->
             <${AnimatePresence}>
